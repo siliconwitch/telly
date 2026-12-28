@@ -19,6 +19,9 @@
   searchField.className = "telly-search";
   searchField.append(searchLabel, searchBox);
 
+  const apiKeyBox = document.createElement("input");
+  apiKeyBox.spellcheck = false;
+
   const keybindsLabel = document.createElement("div");
   keybindsLabel.className = "telly-tab";
   keybindsLabel.textContent = "Keybinds";
@@ -73,7 +76,12 @@
     showGrid(tellyGrid.create(list));
   };
 
-  const toggleAccounts = () => popup.toggle("Accounts", tellyAccounts.open());
+  const enterApiKey = () => {
+    apiKeyBox.value = "";
+    popup.toggle("AI API key", () => [{ rows: [{ label: "AI API key", input: apiKeyBox }] }]);
+  };
+
+  const toggleAccounts = () => popup.toggle("Accounts", tellyAccounts.open(enterApiKey));
   const toggleSettings = () => popup.toggle("Settings", playback.readSettings);
   const toggleStats = () => popup.toggle("Stats", playback.readStats);
 
@@ -129,6 +137,17 @@
     Escape: () => showTab(openTab),
   };
 
+  const apiKeyKeys = {
+    Enter: () => {
+      const apiKey = apiKeyBox.value.trim();
+      if (!apiKey) return;
+
+      tellyAccounts.saveApiKey(apiKey);
+      toggleAccounts();
+    },
+    Escape: popup.close,
+  };
+
   const playbackKeys = {
     "?": toggleKeybinds,
     s: toggleSettings,
@@ -165,12 +184,14 @@
       return;
     }
 
-    const typing = event.target === searchBox;
-    const keys = popup.isOpen() ? popupKeys : playback.isOpen() ? playbackKeys : typing ? searchKeys : listKeys;
+    const typing = [searchBox, apiKeyBox].includes(event.target);
+    const listOrSearchKeys = typing ? searchKeys : listKeys;
+    const viewKeys = popup.isOpen() ? popupKeys : playback.isOpen() ? playbackKeys : listOrSearchKeys;
+    const keys = event.target === apiKeyBox ? apiKeyKeys : viewKeys;
     const action = keys[event.key] ?? (typing ? undefined : keys[directions[event.key]]);
 
     // YouTube's page stays loaded behind telly and has shortcuts of its own.
-    if (action || !playback.isOpen()) event.stopImmediatePropagation();
+    if (action || typing || !playback.isOpen()) event.stopImmediatePropagation();
     if (!action) return;
 
     event.preventDefault();

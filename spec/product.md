@@ -57,15 +57,17 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - Reads a TOML config file that sets:
   - Whether Videos or Music opens by default.
   - The video interests and the music interests, as separate lists. Each has a name, shown on the thumbnail, and a description that the AI uses to find videos.
+  - The AI endpoint and model. The default is Claude Haiku. Any service that accepts OpenAI's chat completions format works, such as Claude, OpenAI, OpenRouter or a local model.
   - The default playback quality.
   - The number of columns and rows in the grid.
   - The theme: font, text size, colors and a blurred wallpaper.
-- Has a box for the Claude API key, opened by a hotkey, and remembers the key.
+- Remembers one AI API key, for whichever service the config file names.
 
 ### Popup
 
 - Shows the keys that work in the current view in a popup, opened with `?`.
 - Switches accounts, signs in and signs out from the same popup, opened with `Ctrl-A`. It opens by itself when signed out.
+- Sets the AI API key from the accounts popup. Once set, its entry shows the last four characters.
 - Shows the player's settings, opened with `s`, and its live stats, opened with `t`, in the same popup while a video plays.
 
 ## Behaviour

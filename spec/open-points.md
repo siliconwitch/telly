@@ -10,7 +10,6 @@
 ### AI
 
 - Use Claude Haiku 5.5 (`claude-haiku-5-5`) to choose videos and write verdicts. It suits high-volume classification at low cost.
-- Save the API key in the extension's own storage. YouTube's scripts can read a cookie or `localStorage` entry on youtube.com.
 
 ### Launching
 

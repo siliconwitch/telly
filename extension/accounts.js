@@ -1,5 +1,15 @@
 const tellyAccounts = (() => {
-  const open = () => {
+  let apiKeyEnding = "";
+
+  document.addEventListener("telly-api-key-ending", ({ detail }) => {
+    apiKeyEnding = detail;
+  });
+
+  const saveApiKey = (apiKey) => {
+    document.dispatchEvent(new CustomEvent("telly-save-api-key", { detail: apiKey }));
+  };
+
+  const open = (enterApiKey) => {
     let sections = [{ heading: "Loading", rows: [] }];
 
     const load = async () => {
@@ -37,8 +47,11 @@ const tellyAccounts = (() => {
     };
 
     load();
-    return () => sections;
+    return () => [
+      ...sections,
+      { rows: [{ label: "AI API key", value: apiKeyEnding ? `…${apiKeyEnding}` : "Not set", choose: enterApiKey }] },
+    ];
   };
 
-  return { open };
+  return { open, saveApiKey };
 })();

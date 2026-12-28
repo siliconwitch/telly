@@ -37,6 +37,16 @@ grid = "4x3"
 [interests.music]
 # "Live jazz" = "Live jazz sets and full concerts"
 
+# The AI model that picks the videos. Works with any service that accepts OpenAI's
+# chat completions format, with the key set in telly's accounts popup.
+[ai]
+endpoint = "https://api.anthropic.com/v1/chat/completions"
+model = "claude-haiku-5-5" # or "claude-sonnet-5-6" for better picks
+
+# OpenAI:     https://api.openai.com/v1/chat/completions
+# OpenRouter: https://openrouter.ai/api/v1/chat/completions
+# Ollama:     http://localhost:11434/v1/chat/completions
+
 [theme]
 # Any font from fonts.google.com or installed on this machine.
 font = "Roboto"
@@ -65,4 +75,4 @@ background_opacity = 0.6 # how much the background color covers the image, 0 to 
 
 Open <https://www.youtube.com/>. Other YouTube addresses show YouTube's own page.
 
-Press `?` to see the keys that work where you are. While a video plays, press `s` for its settings and `t` for live stats. Press `Ctrl-A` to sign in, sign out or switch accounts.
+Press `?` to see the keys that work where you are. While a video plays, press `s` for its settings and `t` for live stats. Press `Ctrl-A` to sign in, sign out, switch accounts or set the AI API key.

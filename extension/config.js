@@ -8,7 +8,8 @@ const readConfig = async () => {
 
   const file = await Promise.any(requests).catch(() => null);
   const settings = file ? parse(await file.text()) : {};
-  const { default_tab: defaultTab = "Videos", quality = "auto", grid = "4x3", theme = {} } = settings;
+  const { default_tab: defaultTab = "Videos", quality = "auto", grid = "4x3", ai = {}, theme = {} } = settings;
+  const { endpoint = "https://api.anthropic.com/v1/chat/completions", model = "claude-haiku-5-5" } = ai;
 
   if (!["Videos", "Music"].includes(defaultTab)) throw new Error('default_tab must be "Videos" or "Music"');
 
@@ -25,14 +26,29 @@ const readConfig = async () => {
     theme.wallpaper = new Uint8Array(await image.arrayBuffer()).toBase64();
   }
 
-  return { defaultTab, quality, columns: Number(gridSize[1]), rows: Number(gridSize[2]), theme };
+  return { defaultTab, quality, columns: Number(gridSize[1]), rows: Number(gridSize[2]), endpoint, model, theme };
 };
 
-chrome.runtime.onMessage.addListener((message, sender, answer) => {
-  readConfig().then(
-    (config) => answer({ config }),
-    (error) => answer({ error: error.message }),
-  );
+const readApiKeyEnding = async () => {
+  const { apiKey = "" } = await chrome.storage.local.get("apiKey");
+  return apiKey.slice(-4);
+};
+
+const answers = {
+  config: () =>
+    readConfig().then(
+      (config) => ({ config }),
+      (error) => ({ error: error.message }),
+    ),
+  apiKeyEnding: readApiKeyEnding,
+  saveApiKey: async (apiKey) => {
+    await chrome.storage.local.set({ apiKey });
+    return readApiKeyEnding();
+  },
+};
+
+chrome.runtime.onMessage.addListener(({ name, value }, sender, answer) => {
+  answers[name](value).then(answer);
 
   return true; // keeps the channel open for the answer
 });

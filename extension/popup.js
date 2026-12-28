@@ -18,6 +18,7 @@ const tellyPopup = (() => {
     let rowElements = [];
     let selected = 0;
     let timer = null;
+    let focusedBefore = null;
 
     const readRows = () => readSections().flatMap((section) => section.rows);
     const readSelectable = () => readRows().filter((row) => row.change || row.choose);
@@ -43,6 +44,7 @@ const tellyPopup = (() => {
               rowElement.classList.toggle("telly-current", Boolean(row.current));
               if (row.key) rowElement.dataset.key = row.key;
               if (row.note) label.append(node("telly-note", row.note));
+              if (row.input) label.append(row.input);
 
               if (row.icon) {
                 const icon = document.createElement("img");
@@ -62,6 +64,7 @@ const tellyPopup = (() => {
           { key: "↑  ↓", name: "Move", works: selectable.length > 1 },
           { key: "←  →", name: "Change", works: selectable.some((row) => row.change) },
           { key: "Enter", name: "Choose", works: selectable.some((row) => row.choose) },
+          { key: "Enter", name: "Save", works: rows.some((row) => row.input) },
           { key: "esc", name: "Close", works: true },
         ];
         hintsElement.replaceChildren(
@@ -94,6 +97,8 @@ const tellyPopup = (() => {
     const close = () => {
       clearInterval(timer);
       element.hidden = true;
+      focusedBefore?.focus();
+      focusedBefore = null;
     };
 
     const toggle = (name, newReadSections) => {
@@ -108,6 +113,12 @@ const tellyPopup = (() => {
       element.hidden = false;
       render();
       timer = setInterval(render, 100);
+
+      const input = readRows().find((row) => row.input)?.input;
+      if (!input) return;
+
+      focusedBefore = document.activeElement;
+      input.focus();
     };
 
     return {
