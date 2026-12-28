@@ -37,18 +37,31 @@
     errorLabel.hidden = !tellyErrors.read().length;
   });
 
-  const tabs = ["Videos", "Music", "History"].map((name, position) => {
+  const createLabel = (name, key) => {
     const label = document.createElement("div");
     label.className = "telly-tab";
     label.textContent = name;
-    return { name, key: position + 1, label, grid: null };
-  });
+    label.dataset.key = key;
+    return label;
+  };
 
-  header.append(...tabs.map((tab) => tab.label), keybindsLabel, errorLabel, searchField);
+  const createTab = (name, key, createList) => ({ name, key, label: createLabel(name, key), createList, grid: null });
+
+  const tabs = [
+    createTab("Videos", 1, tellyLists.videos),
+    createTab("Music", 2, tellyLists.music),
+    createTab("History", 3, tellyLists.history),
+  ];
+
+  const showHeader = (...labels) => header.replaceChildren(...labels, keybindsLabel, errorLabel, searchField);
+  showHeader(...tabs.map(({ label }) => label));
+
   root.append(header, main, playback.element, popup.element);
   document.documentElement.append(root);
 
+  let mainTab = null; // the one of the three tabs that the channel view goes back to
   let openTab = null;
+  let channel = null;
   let grid = null;
 
   const showGrid = (newGrid) => {
@@ -69,19 +82,84 @@
     searchBox.value = "";
     searchBox.blur();
 
-    tab.grid ??= tellyGrid.create(tellyLists[tab.name.toLowerCase()]());
+    tab.grid ??= tellyGrid.create(tab.createList());
     showGrid(tab.grid);
   };
 
+  const showMainTab = (tab) => {
+    mainTab = tab;
+    channel = null;
+    showHeader(...tabs.map(({ label }) => label));
+    showTab(tab);
+  };
+
   const switchTab = (tab) => {
-    if (!isSearching()) showTab(tab);
+    if (!isSearching()) showMainTab(tab);
+  };
+
+  const showSubscription = ({ isSubscribed, subscriptionLabel }) => {
+    subscriptionLabel.textContent = isSubscribed ? "Unsubscribe" : "Subscribe";
+    subscriptionLabel.dataset.key = isSubscribed ? "u" : "s";
+  };
+
+  const openChannel = (video) => {
+    const found = tellyYouTube.findChannel(video.id);
+    const opened = {
+      found,
+      videos: createTab("Videos", "v", () => tellyLists.uploads(found)),
+      playlists: createTab("Playlists", "p", () => tellyLists.playlists(found)),
+      subscriptionLabel: createLabel("Subscribe", "-"),
+    };
+
+    found.then(
+      ({ id, isSubscribed }) => {
+        opened.id = id;
+        opened.isSubscribed = isSubscribed;
+        showSubscription(opened);
+      },
+      () => {}, // the Videos list logs the error
+    );
+
+    channel = opened;
+    showHeader(createLabel("Back", "esc"), opened.videos.label, opened.playlists.label, opened.subscriptionLabel);
+    showTab(opened.videos);
+  };
+
+  const setSubscribed = async (isSubscribed) => {
+    const changed = channel;
+    if (changed.isSubscribed !== !isSubscribed) return;
+
+    changed.isSubscribed = undefined; // unknown until YouTube answers
+    changed.subscriptionLabel.textContent = isSubscribed ? "Subscribing" : "Unsubscribing";
+    changed.subscriptionLabel.dataset.key = "-";
+    tellyErrors.clear("Subscription");
+
+    try {
+      await tellyYouTube.setSubscribed(changed.id, isSubscribed);
+      changed.isSubscribed = isSubscribed;
+    } catch (error) {
+      changed.isSubscribed = !isSubscribed;
+      tellyErrors.add("Subscription", error.message);
+    }
+
+    showSubscription(changed);
+  };
+
+  const leavePlayback = () => {
+    const { list, index, video } = playback.leave();
+    if (list === grid.list) grid.focus(index);
+    return video;
   };
 
   const search = () => {
     const query = searchBox.value.trim();
     if (!query) return;
 
-    const list = openTab.name === "History" ? tellyLists.searchHistory(query) : tellyLists.search(query);
+    let list = null;
+    if (channel) list = tellyLists.searchChannel(channel.found, query);
+    else if (openTab.name === "History") list = tellyLists.searchHistory(query);
+    else list = tellyLists.search(query);
+
     searchBox.blur();
     for (const tab of tabs) tab.label.dataset.key = tab === openTab ? "esc" : "-";
     showGrid(tellyGrid.create(list));
@@ -125,6 +203,18 @@
   };
 
   const toggleKeybinds = () => {
+    const mainRows = [
+      ...(isSearching() ? [] : tabs.map(({ key, name }) => ({ key, label: name }))),
+      { key: "c", label: "Channel" },
+      ...(isSearching() ? [{ key: "esc", label: "Leave search" }] : []),
+    ];
+    const channelRows = channel && [
+      { key: "v", label: "Videos" },
+      { key: "p", label: "Playlists" },
+      { key: channel.subscriptionLabel.dataset.key, label: channel.subscriptionLabel.textContent },
+      { key: "esc", label: `Back to ${mainTab.name}` },
+    ];
+
     const rows = playback.isOpen()
       ? [
           { key: "Space  k", label: "Pause" },
@@ -133,20 +223,21 @@
           { key: "0-9", label: "Jump to 0–90%" },
           { key: "↑  ↓", label: "Volume" },
           { key: "m", label: "Mute" },
-          { key: "c", label: "Subtitles" },
           { key: "<  >", label: "Speed" },
+          { key: "Shift-N", label: "Next video" },
+          { key: "Shift-P", label: "Previous video" },
+          { key: "c", label: "Channel" },
           { key: "s", label: "Settings" },
           { key: "t", label: "Stats" },
           { key: "Ctrl-A", label: "Accounts" },
           { key: "esc", label: "Back to the list" },
         ]
       : [
-          ...(isSearching() ? [] : tabs.map(({ key, name }) => ({ key, label: name }))),
+          ...(channelRows ?? mainRows),
           { key: "←  ↓  ↑  →", label: "Move" },
           { key: "h  j  k  l", label: "Move" },
           { key: "Enter", label: "Play" },
           { key: "/", label: "Search" },
-          ...(isSearching() ? [{ key: "esc", label: "Leave search" }] : []),
           ...(errorLabel.hidden ? [] : [{ key: "e", label: "Error log" }]),
           { key: "Ctrl-A", label: "Accounts" },
         ];
@@ -156,10 +247,7 @@
 
   const directions = { h: "ArrowLeft", j: "ArrowDown", k: "ArrowUp", l: "ArrowRight" };
 
-  const listKeys = {
-    1: () => switchTab(tabs[0]),
-    2: () => switchTab(tabs[1]),
-    3: () => switchTab(tabs[2]),
+  const gridKeys = {
     "/": () => searchBox.select(),
     "?": toggleKeybinds,
     e: toggleErrorLog,
@@ -168,14 +256,36 @@
     ArrowUp: () => grid.move(0, -1),
     ArrowDown: () => grid.move(0, 1),
     Enter: () => {
-      if (grid.list.videos.length) playback.play(grid.list, grid.focusedIndex());
+      const video = grid.list.videos[grid.focusedIndex()];
+      if (!video) return;
+
+      if (video.isPlaylist) playback.play(tellyLists.playlist(video.id), 0);
+      else playback.play(grid.list, grid.focusedIndex());
     },
-    Escape: () => showTab(openTab),
+    Escape: () => showMainTab(mainTab),
+  };
+
+  const listKeys = {
+    ...gridKeys,
+    1: () => switchTab(tabs[0]),
+    2: () => switchTab(tabs[1]),
+    3: () => switchTab(tabs[2]),
+    c: () => {
+      if (grid.list.videos.length) openChannel(grid.list.videos[grid.focusedIndex()]);
+    },
+  };
+
+  const channelKeys = {
+    ...gridKeys,
+    v: () => showTab(channel.videos),
+    p: () => showTab(channel.playlists),
+    s: () => setSubscribed(true),
+    u: () => setSubscribed(false),
   };
 
   const searchKeys = {
     Enter: search,
-    Escape: () => showTab(openTab),
+    Escape: () => showMainTab(mainTab),
   };
 
   const apiKeyKeys = {
@@ -193,7 +303,13 @@
     "?": toggleKeybinds,
     s: toggleSettings,
     t: toggleStats,
-    Escape: () => grid.focus(playback.leave()),
+    N: playback.playNext,
+    P: playback.playPrevious,
+    c: () => {
+      const video = leavePlayback();
+      if (video) openChannel(video);
+    },
+    Escape: leavePlayback,
   };
 
   const popupKeys = {
@@ -229,7 +345,8 @@
     }
 
     const typing = [searchBox, apiKeyBox].includes(event.target);
-    const listOrSearchKeys = typing ? searchKeys : listKeys;
+    const viewedListKeys = channel ? channelKeys : listKeys;
+    const listOrSearchKeys = typing ? searchKeys : viewedListKeys;
     const pageKeys = playback.isOpen() ? playbackKeys : listOrSearchKeys;
     const viewKeys = popup.isOpen() ? { ...popupKeys, ...popup.readActionKeys() } : pageKeys;
     const keys = event.target === apiKeyBox ? apiKeyKeys : viewKeys;
@@ -276,7 +393,7 @@
     tellyGrid.setSize(config.columns, config.rows);
 
     playback.setDefaultQuality(config.quality);
-    showTab(tabs.find((tab) => tab.name === config.defaultTab));
+    showMainTab(tabs.find((tab) => tab.name === config.defaultTab));
   };
 
   document.addEventListener("telly-config", start, { once: true });

@@ -22,6 +22,7 @@ const tellyPlayback = (() => {
     let list = null;
     let index = 0;
     let current = null;
+    let earlier = [];
     let upcoming = null;
     let hasApiKey = false;
     let transcriptRequested = false;
@@ -44,7 +45,7 @@ const tellyPlayback = (() => {
     const trackPlay = () => {
       const isAd = player.classList.contains("ad-showing");
       const hasEnded = player.getPlayerState() === 0;
-      if (element.hidden || isAd || hasEnded || player.getVideoData().video_id !== current.id) return;
+      if (element.hidden || isAd || hasEnded || player.getVideoData().video_id !== current?.id) return;
 
       const time = player.getCurrentTime();
       const gap = time - lastTime;
@@ -64,7 +65,7 @@ const tellyPlayback = (() => {
         const { id } = current;
 
         tellyYouTube.transcript(player, id).then((text) => {
-          if (current.id === id) transcript = text;
+          if (current?.id === id) transcript = text;
         });
       }
     };
@@ -96,6 +97,7 @@ const tellyPlayback = (() => {
 
     const playVideo = (video) => {
       current = video;
+      delete element.dataset.progress;
       if (list.videos.includes(video)) index = list.videos.indexOf(video);
 
       upcoming = null;
@@ -112,18 +114,35 @@ const tellyPlayback = (() => {
     };
 
     const playNext = async () => {
+      if (!current) return;
+
       const finished = current;
-      recordPlay();
+      element.dataset.progress = "finding the next video";
 
       const next = (await upcoming) ?? (await list.next(finished));
-      if (element.hidden || current !== finished || !next) return;
+      if (element.hidden || current !== finished) return;
 
+      delete element.dataset.progress;
+      if (!next) return;
+
+      recordPlay();
+      earlier.push(finished);
       playVideo(next);
+    };
+
+    const playPrevious = () => {
+      if (!earlier.length) return;
+
+      recordPlay();
+      playVideo(earlier.pop());
     };
 
     const play = async (newList, newIndex) => {
       list = newList;
       index = newIndex;
+      current = null;
+      earlier = [];
+      element.dataset.progress = "calling YouTube";
       element.hidden = false;
 
       if (!player) {
@@ -135,7 +154,11 @@ const tellyPlayback = (() => {
         player.querySelector("video").addEventListener("timeupdate", trackPlay);
       }
 
-      if (!element.hidden) playVideo(list.videos[index]);
+      if (!list.videos.length) await list.more(1);
+      if (element.hidden || list !== newList) return;
+
+      if (list.videos.length) playVideo(list.videos[index]);
+      else leave();
     };
 
     const setDefaultQuality = (name) => {
@@ -146,7 +169,7 @@ const tellyPlayback = (() => {
       recordPlay();
       element.hidden = true;
       player?.stopVideo();
-      return index;
+      return { list, index, video: current ?? list.videos[index] };
     };
 
     const setSleepTimer = (minutes) => {
@@ -160,12 +183,11 @@ const tellyPlayback = (() => {
       }, minutes * 60 * 1000);
     };
 
-    const choice = (label, options, isCurrent, set, key) => {
+    const choice = (options, isCurrent, set, key) => {
       const current = options.findIndex((option) => isCurrent(option.value));
 
       return {
         key,
-        label,
         value: options[current]?.name ?? "",
         change: (step) => {
           const next = Math.max(0, Math.min(current + step, options.length - 1));
@@ -174,129 +196,150 @@ const tellyPlayback = (() => {
       };
     };
 
-    const toggle = (label, isOn, set) => {
+    const toggle = (isOn, set) => {
       const options = [
         { name: "Off", value: false },
         { name: "On", value: true },
       ];
 
-      return choice(label, options, (value) => value === isOn, set);
+      return choice(options, (value) => value === isOn, set);
     };
 
-    const readSettingRows = () => {
-      const captionTracks = player.getPlayerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-      const captionId = player.isSubtitlesOn() ? player.getOption("captions", "track")?.vss_id : undefined;
-      const subtitles = [
-        { name: "Off", value: undefined },
-        ...captionTracks.map((track) => ({ name: track.name.simpleText ?? track.name.runs[0].text, value: track })),
-      ];
-      const setSubtitles = (track) => {
-        if (track) player.toggleSubtitlesOn();
-        player.setOption("captions", "track", track ? { languageCode: track.languageCode, vss_id: track.vssId } : {});
-      };
+    const settingReaders = {
+      Quality: () => {
+        const qualities = [
+          ...player
+            .getAvailableQualityData()
+            .map(({ quality, qualityLabel }) => ({ name: qualityLabel, value: quality }))
+            .reverse(),
+          { name: "Auto", value: "auto" },
+        ];
+        const setQuality = (quality) => player.setPlaybackQualityRange(quality, quality);
 
-      const subtitleSizes = [-1, 0, 1, 2, 3].map((size) => ({ name: `${100 + 50 * size}%`, value: size }));
+        return choice(qualities, (quality) => quality === player.getPreferredQuality(), setQuality);
+      },
+      Speed: () => {
+        const speeds = player.getAvailablePlaybackRates().map((rate) => ({ name: `${rate}×`, value: rate }));
 
-      const audioTrackId = player.getAudioTrack()?.id;
-      const audioTracks = player.getAvailableAudioTracks().map((track) => ({ name: String(track), value: track }));
+        return choice(speeds, (rate) => rate === player.getPlaybackRate(), (rate) => player.setPlaybackRate(rate), "<  >");
+      },
+      "Audio track": () => {
+        const audioTracks = player.getAvailableAudioTracks().map((track) => ({ name: String(track), value: track }));
+        if (audioTracks.length < 2) return null;
 
-      const speeds = player.getAvailablePlaybackRates().map((rate) => ({ name: `${rate}×`, value: rate }));
+        const audioTrackId = player.getAudioTrack()?.id;
+        return choice(audioTracks, (track) => track.id === audioTrackId, (track) => player.setAudioTrack(track));
+      },
+      Subtitles: () => {
+        const captionTracks = player.getPlayerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+        const captionId = player.isSubtitlesOn() ? player.getOption("captions", "track")?.vss_id : undefined;
+        const subtitles = [
+          { name: "Off", value: undefined },
+          ...captionTracks.map((track) => ({ name: track.name.simpleText ?? track.name.runs[0].text, value: track })),
+        ];
+        const setSubtitles = (track) => {
+          if (track) player.toggleSubtitlesOn();
+          player.setOption("captions", "track", track ? { languageCode: track.languageCode, vss_id: track.vssId } : {});
+        };
 
-      const qualities = [
-        ...player
-          .getAvailableQualityData()
-          .map(({ quality, qualityLabel }) => ({ name: qualityLabel, value: quality }))
-          .reverse(),
-        { name: "Auto", value: "auto" },
-      ];
-
-      const sleepTimes = [0, 10, 15, 20, 30, 45, 60].map((minutes) => ({
-        name: minutes ? `${minutes} minutes` : "Off",
-        value: minutes,
-      }));
-
-      const settings = [
-        choice("Quality", qualities, (quality) => quality === player.getPreferredQuality(), (quality) =>
-          player.setPlaybackQualityRange(quality, quality),
-        ),
-        choice("Speed", speeds, (rate) => rate === player.getPlaybackRate(), (rate) => player.setPlaybackRate(rate), "<  >"),
-        choice("Subtitles", subtitles, (track) => track?.vssId === captionId, setSubtitles, "c"),
+        return choice(subtitles, (track) => track?.vssId === captionId, setSubtitles);
+      },
+      "Subtitle size": () =>
         choice(
-          "Subtitle size",
-          subtitleSizes,
+          [-1, 0, 1, 2, 3].map((size) => ({ name: `${100 + 50 * size}%`, value: size })),
           (size) => size === (player.getSubtitlesUserSettings()?.fontSizeIncrement ?? 0),
           (size) => player.updateSubtitlesUserSettings({ fontSizeIncrement: size }),
         ),
-        {
-          label: "Volume",
-          value: player.isMuted() ? "Muted" : `${player.getVolume()}%`,
-          change: (step) => {
-            player.unMute();
-            player.setVolume(player.getVolume() + 5 * step);
-          },
+      Volume: () => ({
+        value: player.isMuted() ? "Muted" : `${player.getVolume()}%`,
+        change: (step) => {
+          player.unMute();
+          player.setVolume(player.getVolume() + 5 * step);
         },
-        toggle("Stable volume", Boolean(player.getDrcUserPreference()), (on) => player.setDrcUserPreference(Number(on))),
-        toggle("Voice boost", Boolean(player.getVoiceBoostUserPreference()), (on) =>
-          player.setVoiceBoostUserPreference(Number(on)),
-        ),
-        toggle("Annotations", annotations, (on) => {
+      }),
+      "Stable volume": () =>
+        toggle(Boolean(player.getDrcUserPreference()), (on) => player.setDrcUserPreference(Number(on))),
+      "Voice boost": () =>
+        toggle(Boolean(player.getVoiceBoostUserPreference()), (on) => player.setVoiceBoostUserPreference(Number(on))),
+      Annotations: () =>
+        toggle(annotations, (on) => {
           annotations = on;
           if (on) player.loadModule("annotations_module");
           else player.unloadModule("annotations_module");
         }),
-        toggle("Loop", player.getLoopVideo(), (on) => player.setLoopVideo(on)),
-        choice("Sleep timer", sleepTimes, (minutes) => minutes === sleepMinutes, setSleepTimer),
-      ];
+      Loop: () => toggle(player.getLoopVideo(), (on) => player.setLoopVideo(on)),
+      "Sleep timer": () => {
+        const sleepTimes = [0, 10, 15, 20, 30, 45, 60].map((minutes) => ({
+          name: minutes ? `${minutes} minutes` : "Off",
+          value: minutes,
+        }));
 
-      if (audioTracks.length > 1) {
-        const setAudioTrack = (track) => player.setAudioTrack(track);
-        settings.splice(2, 0, choice("Audio track", audioTracks, (track) => track.id === audioTrackId, setAudioTrack));
-      }
-
-      return settings;
+        return choice(sleepTimes, (minutes) => minutes === sleepMinutes, setSleepTimer);
+      },
     };
 
-    const readStatRows = () => {
+    const createStatReaders = () => {
       measure ??= tellyMeasure.create(player.querySelector("video"));
       const measured = measure.read();
-      const statistics = player.getStatsForNerds();
-      const [resolution, bestResolution] = statistics.resolution.split(" / ");
-      const [videoCodec, audioCodec] = statistics.codecs.split(" / ");
-      const audioLevel = (label, decibels) => {
+      const statistics = player.getStatsForNerds?.(); // each row that needs a missing answer fails by itself
+      const audioLevel = (decibels) => {
         const silent = decibels < -60;
 
         return {
-          label,
           value: silent ? "Silent" : `${decibels.toFixed(0)} dB`,
           level: silent ? 0 : 1 + decibels / 60,
         };
       };
 
-      return [
-        audioLevel("Average audio level", measured.averageAudioDecibels),
-        audioLevel("Peak audio level", measured.peakAudioDecibels),
-        { label: "Loudness", value: statistics.volume },
-        { label: "Resolution", value: resolution },
-        { label: "Best available", value: bestResolution },
-        { label: "Real frame rate", value: `${measured.framesPerSecond.toFixed(1)} fps` },
-        { label: "Dropped frames", value: `${measured.droppedFrames} of ${measured.totalFrames}` },
-        { label: "Video bit rate", value: `${(measured.videoBitsPerSecond / 1e6).toFixed(2)} Mbps` },
-        { label: "Audio bit rate", value: `${(measured.audioBitsPerSecond / 1e3).toFixed(0)} kbps` },
-        { label: "Video codec", value: videoCodec },
-        { label: "Audio codec", value: audioCodec },
-        { label: "Color", value: statistics.color },
-        { label: "Buffer", value: statistics.buffer_health_seconds },
-        { label: "Connection", value: statistics.bandwidth_kbps },
-      ];
+      return {
+        "Average audio level": () => audioLevel(measured.averageAudioDecibels),
+        "Peak audio level": () => audioLevel(measured.peakAudioDecibels),
+        Loudness: () => ({ value: statistics.volume }),
+        Resolution: () => ({ value: statistics.resolution.split(" / ")[0] }),
+        "Best available": () => ({ value: statistics.resolution.split(" / ")[1] }),
+        "Real frame rate": () => ({ value: `${measured.framesPerSecond.toFixed(1)} fps` }),
+        "Dropped frames": () => ({ value: `${measured.droppedFrames} of ${measured.totalFrames}` }),
+        "Video bit rate": () => ({ value: `${(measured.videoBitsPerSecond / 1e6).toFixed(2)} Mbps` }),
+        "Audio bit rate": () => ({ value: `${(measured.audioBitsPerSecond / 1e3).toFixed(0)} kbps` }),
+        "Video codec": () => ({ value: statistics.codecs.split(" / ")[0] }),
+        "Audio codec": () => ({ value: statistics.codecs.split(" / ")[1] }),
+        Color: () => ({ value: statistics.color }),
+        Buffer: () => ({ value: statistics.buffer_health_seconds }),
+        Connection: () => ({ value: statistics.bandwidth_kbps }),
+      };
     };
 
-    const whenLoaded = (readRows) => () =>
-      player?.getPlayerResponse() ? [{ rows: readRows() }] : [{ heading: "Loading", rows: [] }];
+    const readRows = (readers) =>
+      Object.entries(readers).flatMap(([label, read]) => {
+        const errorSource = `Player ${label}`;
+        tellyErrors.clear(errorSource);
 
-    const readSettings = whenLoaded(readSettingRows);
-    const readStats = whenLoaded(readStatRows);
+        try {
+          const row = read();
+          return row ? [{ label, ...row }] : [];
+        } catch (error) {
+          tellyErrors.add(errorSource, `${label} is missing from the player's popup: ${error.message}`);
+          return [];
+        }
+      });
 
-    return { element, play, leave, setDefaultQuality, readSettings, readStats, isOpen: () => !element.hidden };
+    const whenLoaded = (createReaders) => () =>
+      player?.getPlayerResponse() ? [{ rows: readRows(createReaders()) }] : [{ heading: "Loading", rows: [] }];
+
+    const readSettings = whenLoaded(() => settingReaders);
+    const readStats = whenLoaded(createStatReaders);
+
+    return {
+      element,
+      play,
+      playNext,
+      playPrevious,
+      leave,
+      setDefaultQuality,
+      readSettings,
+      readStats,
+      isOpen: () => !element.hidden,
+    };
   };
 
   return { create };

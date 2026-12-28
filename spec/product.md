@@ -7,6 +7,8 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - The interface is clean, fast and minimal.
 - Everything works from the keyboard.
 - Wherever the interface names a function or feature that has a key, the key comes after the name, in bold, such as Videos **1**.
+- Every action responds at once. While telly waits, it says what it is waiting for.
+- A change at YouTube breaks only the part of telly that depends on it. The rest keeps working, and the error log says what stopped.
 - The recommendation algorithm belongs to the user.
 
 ## Features
@@ -31,6 +33,14 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - Has a search box that responds fast and works fully from the keyboard.
 - Searches the history when the History tab is open.
 
+### Channel
+
+- Opens the channel of the focused or playing video with `c`, in the same grid as a tab.
+- Shows all uploads, newest first, with `v`, and playlists with `p`. A playlist plays from its start.
+- Subscribes with `s` and unsubscribes with `u`.
+- Searches inside the channel.
+- Returns to the main tab with `esc`.
+
 ### Videos
 
 - Blends three sources into one list:
@@ -38,6 +48,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
   - Videos from subscriptions that the user may find interesting.
   - New content and creators found by searching for the user's video interests.
 - Plays the list in order, one video after another, until the user exits and selects a different one.
+- Skips to the next video with `Shift-N` and back to the previous one with `Shift-P`, in every list.
 
 ### Music
 

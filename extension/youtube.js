@@ -117,6 +117,7 @@ const tellyYouTube = (() => {
       duration: plainText(item.lengthText),
       playedPercent: findFirst(item.thumbnailOverlays, "thumbnailOverlayResumePlaybackRenderer")?.percentDurationWatched ?? 0,
     }),
+    shortsLockupViewModel: () => null, // telly leaves out Shorts
     // Albums and playlists have no video of their own.
     musicTwoRowItemRenderer: (item) => {
       const id = item.navigationEndpoint?.watchEndpoint?.videoId;
@@ -133,21 +134,44 @@ const tellyYouTube = (() => {
     },
   };
 
-  const videos = async function* (endpoint, body, client) {
-    while (body) {
-      const response = await request(endpoint, body, client);
+  const readItems = async function* (readers, endpoint, body, client) {
+    const errorSource = `YouTube ${body.browseId ?? endpoint}`;
+    tellyErrors.clear(errorSource);
 
-      for (const [kind, item] of find(response, ...Object.keys(parsers))) {
-        const video = parsers[kind](item);
-        if (video) yield video;
+    let hasKnownItems = false;
+    let nextBody = body;
+
+    while (nextBody) {
+      const response = await request(endpoint, nextBody, client);
+
+      for (const [kind, item] of find(response, ...Object.keys(readers))) {
+        hasKnownItems = true;
+
+        let read = null;
+        try {
+          read = readers[kind](item);
+          if (read && !(read.id && read.title && read.thumbnail)) throw new Error("the ID, title or thumbnail is missing");
+        } catch (error) {
+          tellyErrors.add(errorSource, `telly skipped an item that it can't read from YouTube: ${error.message}`);
+          continue;
+        }
+
+        if (read) yield read;
       }
 
-      const token =
-        findFirst(findFirst(response, "continuationItemRenderer"), "continuationCommand")?.token ??
-        findFirst(response, "nextContinuationData")?.continuation;
-      body = token && { continuation: token };
+      // Only an answer that lists something links to a video or shows a video's thumbnail.
+      if (!hasKnownItems && /"watchEndpoint"|i\.ytimg\.com\/vi/.test(JSON.stringify(response))) {
+        throw new Error("YouTube changed its format, so telly can't read this list");
+      }
+
+      const nextPage =
+        findFirst(response, "continuationItemRenderer") ?? findFirst(response, "continuationItemViewModel");
+      const token = findFirst(nextPage, "token") ?? findFirst(response, "nextContinuationData")?.continuation;
+      nextBody = token && { continuation: token };
     }
   };
+
+  const videos = (endpoint, body, client) => readItems(parsers, endpoint, body, client);
 
   const feed = () => videos("browse", { browseId: "FEwhat_to_watch" });
 
@@ -157,6 +181,56 @@ const tellyYouTube = (() => {
   const history = () => videos("browse", { browseId: "FEhistory" });
   const search = (query) => videos("search", { query });
   const searchHistory = (query) => videos("browse", { browseId: "FEhistory", query });
+
+  const findChannel = async (videoId) => {
+    const response = await request("next", { videoId });
+    const information = findFirst(response, "videoSecondaryInfoRenderer");
+    const owner = findFirst(information, "videoOwnerRenderer");
+    const id = findFirst(owner, "browseId");
+
+    if (!id) throw new Error("YouTube returned no channel for this video");
+
+    // A collaboration has a list of channels in place of the title, with the uploader first.
+    const name = owner.title ? plainText(owner.title) : findFirst(owner, "listItemViewModel").title.content;
+
+    return { id, name, isSubscribed: Boolean(findFirst(information, "subscribed")) };
+  };
+
+  const setSubscribed = async (channelId, isSubscribed) => {
+    const endpoint = `subscription/${isSubscribed ? "subscribe" : "unsubscribe"}`;
+    const response = await request(endpoint, { channelIds: [channelId] });
+
+    // YouTube answers a signed-out user with a sign-in prompt, not an error.
+    if (findFirst(response, "signInEndpoint")) throw new Error("Sign in to subscribe or unsubscribe");
+  };
+
+  const playlist = (id) => videos("browse", { browseId: `VL${id}` });
+
+  // YouTube keeps every channel's uploads, newest first, in a playlist with the channel's ID after UU instead of UC.
+  const uploads = (channelId) => playlist(channelId.replace(/^UC/, "UU"));
+
+  // The params select the channel page's Playlists tab and its search.
+  const playlists = (channel) => {
+    const lockupViewModel = (item) => {
+      if (item.contentType === "LOCKUP_CONTENT_TYPE_VIDEO") return null;
+
+      return {
+        id: item.contentId,
+        isPlaylist: true,
+        thumbnail: findFirst(item.contentImage, "sources").at(-1).url,
+        title: item.metadata.lockupMetadataViewModel.title.content,
+        channel: channel.name,
+        details: [],
+        duration: findFirst(item.contentImage, "thumbnailBadgeViewModel")?.text,
+        playedPercent: 0,
+      };
+    };
+
+    return readItems({ lockupViewModel }, "browse", { browseId: channel.id, params: "EglwbGF5bGlzdHPyBgQKAkIA" });
+  };
+
+  const searchChannel = (channelId, query) =>
+    videos("browse", { browseId: channelId, params: "EgZzZWFyY2jyBgQKAloA", query });
 
   const signInUrl = `https://accounts.google.com/AddSession?${new URLSearchParams({
     service: "youtube",
@@ -258,6 +332,12 @@ const tellyYouTube = (() => {
     history,
     search,
     searchHistory,
+    findChannel,
+    setSubscribed,
+    playlist,
+    uploads,
+    playlists,
+    searchChannel,
     related,
     isSignedIn,
     signInUrl,

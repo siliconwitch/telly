@@ -34,63 +34,143 @@ const tellyLists = (() => {
     return taken;
   };
 
-  const blend = async function* (...sources) {
-    while (true) {
-      const results = await Promise.all(sources.map((source) => source.next()));
-      if (results.every((result) => result.done)) return;
+  const blend = async function* (openSources) {
+    const sources = Object.entries(openSources).map(([name, open]) => {
+      tellyErrors.clear(name);
+      return { name, open, videos: open(), failure: null, roundsToSkip: 0 };
+    });
 
-      for (const result of results) {
-        if (!result.done) yield result.value;
+    const readNext = async (source) => {
+      if (source.roundsToSkip) {
+        source.roundsToSkip -= 1;
+        return undefined;
       }
+
+      if (source.failure) {
+        tellyErrors.clear(source.name);
+        source.failure = null;
+        source.videos = source.open();
+      }
+
+      try {
+        const { value } = await source.videos.next();
+        return value;
+      } catch (error) {
+        source.failure = error;
+        source.roundsToSkip = 30; // a retry can cost an AI request
+        return undefined;
+      }
+    };
+
+    while (true) {
+      const failuresBefore = sources.map(({ failure }) => failure);
+      const round = await Promise.all(sources.map(readNext));
+      const videos = round.filter(Boolean);
+      const failed = sources.filter(({ failure }) => failure);
+
+      if (!videos.length) {
+        if (failed.length) throw failed[0].failure;
+        return;
+      }
+
+      for (const source of failed) {
+        if (!failuresBefore.includes(source.failure)) tellyErrors.add(source.name, `${source.name}: ${source.failure.message}`);
+      }
+
+      yield* videos;
     }
   };
 
-  const curate = async function* (listName, videos) {
+  const curate = async function* (listName, videos, sourceName, report) {
     let emptyChoices = 0;
 
-    // Without a limit, a source with nothing that fits would hold up the list and keep spending.
-    while (emptyChoices < 3) {
-      const candidates = await take(videos, 30);
-      if (!candidates.length) return;
+    try {
+      // Without a limit, a source with nothing that fits would hold up the list and keep spending.
+      while (emptyChoices < 3) {
+        report(sourceName, `fetching ${sourceName}`);
+        const candidates = await take(videos, 30);
+        if (!candidates.length) return;
 
-      const ids = await askCurator("choose", { listName, candidates });
-      emptyChoices = ids.length ? 0 : emptyChoices + 1;
-      yield* ids.map((id) => candidates.find((video) => video.id === id));
+        report(sourceName, `filtering ${sourceName}`);
+        const ids = await askCurator("choose", { listName, candidates });
+        report(sourceName, null);
+        emptyChoices = ids.length ? 0 : emptyChoices + 1;
+        yield* ids.map((id) => candidates.find((video) => video.id === id));
+      }
+    } finally {
+      report(sourceName, null);
     }
   };
 
-  const findInterests = async function* (listName) {
+  const findInterests = async function* (listName, report) {
+    report("interests", "planning searches for interests");
     const searches = await askCurator("planSearches", listName);
-    yield* blend(...searches.map(({ interest, query }) => label("Interests", tellyYouTube.search(query), interest)));
+    report("interests", "searching for interests");
+
+    yield* blend(
+      Object.fromEntries(
+        searches.map(({ interest, query }) => [
+          `Search for "${query}"`,
+          () => label("Interests", tellyYouTube.search(query), interest),
+        ]),
+      ),
+    );
   };
 
-  const openVideos = async function* () {
-    const feed = label("Recommended", tellyYouTube.feed());
-    const subscriptions = label("Subscription", tellyYouTube.subscriptions());
+  const openVideos = async function* (report) {
+    const openFeed = () => label("Recommended", tellyYouTube.feed());
+    const openSubscriptions = () => label("Subscription", tellyYouTube.subscriptions());
 
     if (await askCurator("hasApiKey")) {
-      yield* blend(curate("videos", feed), curate("videos", subscriptions), curate("videos", findInterests("videos")));
+      yield* blend({
+        "Videos feed": () => curate("videos", openFeed(), "feed", report),
+        "Videos subscriptions": () => curate("videos", openSubscriptions(), "subscriptions", report),
+        "Videos interests": () => curate("videos", findInterests("videos", report), "interests", report),
+      });
     } else {
-      yield* blend(feed, subscriptions);
+      yield* blend({ "Videos feed": openFeed, "Videos subscriptions": openSubscriptions });
     }
   };
 
-  const openMusic = async function* () {
-    const home = label("Recommended", tellyYouTube.musicHome());
-    const subscriptions = label("Subscription", tellyYouTube.subscriptions());
+  const openMusic = async function* (report) {
+    const openHome = () => label("Recommended", tellyYouTube.musicHome());
+    const openSubscriptions = () => label("Subscription", tellyYouTube.subscriptions());
 
     if (await askCurator("hasApiKey")) {
-      yield* blend(curate("music", findInterests("music")), curate("music", subscriptions), curate("music", home));
+      yield* blend({
+        "Music interests": () => curate("music", findInterests("music", report), "interests", report),
+        "Music subscriptions": () => curate("music", openSubscriptions(), "subscriptions", report),
+        "YouTube Music home page": () => curate("music", openHome(), "YouTube Music", report),
+      });
     } else {
-      yield* home;
+      yield* openHome();
     }
   };
+
+  const inChannel = (channel, openSource) =>
+    async function* () {
+      yield* openSource(await channel);
+    };
 
   const create = (name, openSource, { continuesVibe = false } = {}) => {
     const videos = [];
     const ids = new Set();
     const chained = new Set();
-    let source = openSource();
+    const steps = new Map();
+    let showProgress = () => {};
+
+    const report = (sourceName, step) => {
+      if (step) steps.set(sourceName, step);
+      else steps.delete(sourceName);
+
+      showProgress([...steps.values()]);
+    };
+
+    const onProgress = (newShowProgress) => {
+      showProgress = newShowProgress;
+    };
+
+    let source = openSource(report);
 
     const more = async (count) => {
       const added = [];
@@ -107,7 +187,7 @@ const tellyLists = (() => {
           added.push(result.value);
         }
       } catch (error) {
-        source = openSource(); // a generator that throws never yields again
+        source = openSource(report); // a generator that throws never yields again
         tellyErrors.add(name, error.message);
       }
 
@@ -135,7 +215,7 @@ const tellyLists = (() => {
       return videos[videos.indexOf(video) + 1];
     };
 
-    return { videos, more, next };
+    return { videos, more, next, onProgress };
   };
 
   return {
@@ -144,5 +224,10 @@ const tellyLists = (() => {
     history: () => create("History", tellyYouTube.history),
     search: (query) => create("Search", () => tellyYouTube.search(query)),
     searchHistory: (query) => create("Search", () => tellyYouTube.searchHistory(query)),
+    uploads: (channel) => create("Channel videos", inChannel(channel, ({ id }) => tellyYouTube.uploads(id))),
+    playlists: (channel) => create("Channel playlists", inChannel(channel, tellyYouTube.playlists)),
+    playlist: (id) => create("Playlist", () => tellyYouTube.playlist(id)),
+    searchChannel: (channel, query) =>
+      create("Search", inChannel(channel, ({ id }) => tellyYouTube.searchChannel(id, query))),
   };
 })();

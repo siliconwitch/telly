@@ -80,6 +80,11 @@ const tellyGrid = (() => {
       filling = false;
     };
 
+    element.dataset.progress = "calling YouTube";
+    list.onProgress((steps) => {
+      element.dataset.progress = steps.join(", ") || "calling YouTube";
+    });
+
     element.addEventListener("scroll", fill);
     new ResizeObserver(fill).observe(element);
 

@@ -161,7 +161,8 @@ body {
 }
 
 #telly .telly-grid:empty::before {
-  content: "Loading";
+  grid-column: 1 / -1;
+  content: "Loading: " attr(data-progress);
   color: var(--telly-muted);
 }
 
@@ -277,6 +278,16 @@ body {
   position: absolute;
   inset: 0;
   background: #000;
+}
+
+#telly .telly-player[data-progress]::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 4vh;
+  background: #000;
+  color: var(--telly-muted);
+  content: "Loading: " attr(data-progress);
 }
 
 #telly .html5-video-container {
