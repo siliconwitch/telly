@@ -29,7 +29,7 @@ body {
   align-items: center;
   gap: 1.6em;
   height: 6vh;
-  padding: 0 3vh;
+  padding: 0 5vh;
 }
 
 #telly .telly-tab {
@@ -80,11 +80,11 @@ body {
   inset: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: calc((100% - 2 * 1.5vh) / 3);
-  gap: 1.5vh 2vh;
+  grid-auto-rows: calc((100% - 2 * 3vh) / 3);
+  gap: 3vh 4vh;
   box-sizing: border-box;
-  padding: 0.8vh 3vh;
-  scroll-padding: 0.8vh 0;
+  padding: 1.5vh 5vh;
+  scroll-padding: 1.5vh 0;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -110,7 +110,7 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
-  margin-bottom: 0.6vh;
+  margin-bottom: 1vh;
   overflow: hidden;
   border-radius: 0.6vh;
   background: #1a1a1a;
@@ -146,14 +146,13 @@ body {
   background: #f2f2f2;
 }
 
-#telly .telly-title,
-#telly .telly-details {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 #telly .telly-title {
+  display: -webkit-box;
+  flex: none;
+  height: 2lh;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: #d4d4d4;
   font-weight: 500;
 }
@@ -163,8 +162,39 @@ body {
 }
 
 #telly .telly-details {
+  display: flex;
+  margin-top: 0.3vh;
   color: #9a9a9a;
-  font-size: 0.8em;
+  font-size: 0.75em;
+}
+
+#telly .telly-channel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#telly .telly-facts {
+  flex: none;
+  white-space: pre;
+}
+
+#telly .telly-source {
+  flex: none;
+  margin-left: auto;
+  padding-left: 1em;
+}
+
+#telly .telly-recommended {
+  color: #7db7ff;
+}
+
+#telly .telly-subscription {
+  color: #7fd693;
+}
+
+#telly .telly-interests {
+  color: #f2b866;
 }
 
 /* Player */

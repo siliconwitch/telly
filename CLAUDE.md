@@ -14,7 +14,7 @@ Use these terms in code, comments, docs and the interface. Never use a term from
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Feed | YouTube's own recommendations for the signed-in account. | Home, recommendations |
+| Feed | YouTube's own recommendations for the signed-in account. The label on a video from the feed says "Recommended". | Home, recommendations |
 | List | The videos that a telly tab shows, in order. | Feed, playlist, queue |
 | Source | One of the three kinds of video blended into a list. | Category, channel |
 | Verdict | The AI's stored result for one played video: what held interest and what lost it. | Rating, score, review |

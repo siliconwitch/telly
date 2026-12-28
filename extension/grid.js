@@ -23,12 +23,14 @@ const tellyGrid = (() => {
       thumbnail.append(played);
     }
 
-    return node(
-      "telly-card",
-      thumbnail,
-      node("telly-title", video.title),
-      node("telly-details", [video.channel, ...video.details].join(" · ")),
+    const details = node(
+      "telly-details",
+      node("telly-channel", video.channel),
+      node("telly-facts", video.details.map((detail) => ` · ${detail}`).join("")),
     );
+    if (video.source) details.append(node(`telly-source telly-${video.source.toLowerCase()}`, video.source));
+
+    return node("telly-card", thumbnail, node("telly-title", video.title), details);
   };
 
   const create = (list) => {

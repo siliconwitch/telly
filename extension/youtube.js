@@ -60,17 +60,23 @@ const tellyYouTube = (() => {
 
       const metadata = item.metadata.lockupMetadataViewModel;
       const rows = metadata.metadata?.contentMetadataViewModel?.metadataRows ?? [];
-      const [channel, ...details] = rows
-        .flatMap((row) => row.metadataParts ?? [])
-        .map((part) => part.text?.content)
-        .filter(Boolean);
+      const parts = rows.flatMap((row) => row.metadataParts ?? []).filter((part) => part.text?.content);
+
+      // YouTube splits the channels of a collaboration into parts, and hides the delimiter between them.
+      const channelEnd = parts.findIndex((part) => !part.hideDelimiter) + 1;
+      const channelParts = parts.slice(0, channelEnd);
+
+      // Only the view count has a leading icon.
+      const detailParts = parts
+        .slice(channelEnd)
+        .toSorted((first, second) => Boolean(first.leadingIcon) - Boolean(second.leadingIcon));
 
       return {
         id: item.contentId,
         thumbnail: item.contentImage.thumbnailViewModel.image.sources.at(-1).url,
         title: metadata.title.content,
-        channel,
-        details,
+        channel: channelParts.map((part) => part.text.content).join(" "),
+        details: detailParts.map((part) => part.text.content),
         duration: findFirst(item.contentImage, "thumbnailBadgeViewModel")?.text,
         playedPercent: findFirst(item.contentImage, "thumbnailOverlayProgressBarViewModel")?.startPercent ?? 0,
       };
@@ -80,7 +86,7 @@ const tellyYouTube = (() => {
       thumbnail: item.thumbnail.thumbnails.at(-1).url,
       title: plainText(item.title),
       channel: plainText(item.ownerText),
-      details: [plainText(item.shortViewCountText), plainText(item.publishedTimeText)].filter(Boolean),
+      details: [plainText(item.publishedTimeText), plainText(item.shortViewCountText)].filter(Boolean),
       duration: plainText(item.lengthText),
       playedPercent: findFirst(item.thumbnailOverlays, "thumbnailOverlayResumePlaybackRenderer")?.percentDurationWatched ?? 0,
     }),

@@ -1,4 +1,8 @@
 const tellyLists = (() => {
+  const label = async function* (source, videos) {
+    for await (const video of videos) yield { ...video, source };
+  };
+
   const blend = async function* (...sources) {
     while (true) {
       const results = await Promise.all(sources.map((source) => source.next()));
@@ -34,8 +38,11 @@ const tellyLists = (() => {
   };
 
   return {
-    videos: () => create(blend(tellyYouTube.feed(), tellyYouTube.subscriptions())),
-    music: () => create(tellyYouTube.feedFilter("Music")),
+    videos: () =>
+      create(
+        blend(label("Recommended", tellyYouTube.feed()), label("Subscription", tellyYouTube.subscriptions())),
+      ),
+    music: () => create(label("Recommended", tellyYouTube.feedFilter("Music"))),
     history: () => create(tellyYouTube.history()),
     search: (query) => create(tellyYouTube.search(query)),
     searchHistory: (query) => create(tellyYouTube.searchHistory(query)),
