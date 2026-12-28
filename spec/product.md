@@ -1,0 +1,91 @@
+# telly
+
+telly is a single-page YouTube app that runs in the browser. It is for one person who wants YouTube without its attention-hogging recommendations. An AI model that the user controls picks the videos and music, and learns from what the user watches.
+
+## Principles
+
+- The interface is clean, fast and minimal.
+- Everything works from the keyboard.
+- The recommendation algorithm belongs to the user.
+
+## Features
+
+### Tabs
+
+- Has three tabs: Videos, Music and History.
+- Shows each tab as a grid, four columns by three rows to a screen.
+- Scrolls every tab endlessly.
+- Switches to each tab, search and analytics with a single key.
+- Runs full screen or in a borderless window.
+
+### Search
+
+- Has a search box that responds fast and works fully from the keyboard.
+- Searches the history when the History tab is open.
+
+### Videos
+
+- Blends three sources into one list:
+  - Interesting videos from the feed, without highly polarised, scaremongering, clickbait or attention-hogging content.
+  - Videos from subscriptions that the user may find interesting.
+  - New content and creators found by searching for the user's video interests.
+- Plays the list in order, one video after another, until the user exits and selects a different one.
+
+### Music
+
+- Blends three sources into one list:
+  - Music that matches the user's music interests, leaning on creators the user may not follow.
+  - New music and the latest releases from subscriptions.
+  - Music the user has listened to before, usually from the feed.
+- Balances long mixes and live sets with single songs in every source.
+- Generates what plays next and keeps the same vibe. A long mix or live set continues into a similar long one. Singles chain together within a sub-genre.
+
+### History
+
+- Lists every video in the account's YouTube history.
+
+### Analytics
+
+- Has an analytics view with no visible tab.
+- Shows time watched per month, quarter and year, with music and videos separate.
+- Lists the top creators and channels.
+- Shows the verdict for each played video.
+
+### Settings
+
+- Reads a TOML config file that sets:
+  - Whether Videos or Music opens by default.
+  - The video interests and the music interests, as separate lists.
+  - The default playback quality.
+- Has a box for the Claude API key, opened by a hotkey, and remembers the key.
+
+### Popup
+
+- Shows every key in a popup, opened with `?`.
+- Switches accounts and signs in from the same popup, opened with `Ctrl-A`. It opens by itself when signed out.
+- Shows the player's settings and live technical details in the same popup while a video plays.
+
+## Behaviour
+
+### List
+
+- Keeps enough videos ready below the screen that scrolling never waits for the AI to find more.
+- Refreshes the list and returns to the top after three hours of inactivity.
+- Never refreshes the list between videos. Leaving a video returns the user to the same list, even when that video is fully watched.
+- Never adds a watched video to the Videos list. One already in the list stays there.
+
+### Learning from what is played
+
+- Judges each video by how much of it the user played:
+
+  | Played | Video of 10 minutes or longer | Shorter video | Meaning |
+  | --- | --- | --- | --- |
+  | Little | Under 5 minutes | Under 50% | Not wanted right now. It stays in the list and can surface again. |
+  | Some | 5 minutes to 70% | 50% to 70% | The user got bored. This is the negative signal. |
+  | Most | Over 70% | Over 70% | Watched. |
+
+- Never treats a long mix or live set as boring once 30 minutes of it have played.
+- Counts every video in the YouTube history that telly never played as watched.
+- Compares the time played with the video's transcript to find what holds the user's interest and what makes them click away.
+- Stores a verdict for each played video, and uses the verdicts to choose later videos.
+- Keeps its play records and verdicts on the machine where the video played.
