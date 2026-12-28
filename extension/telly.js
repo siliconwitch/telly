@@ -208,6 +208,10 @@
       root.style.setProperty(`--telly-${name.replaceAll("_", "-")}`, value);
     }
 
+    root.style.setProperty("--telly-columns", config.columns);
+    root.style.setProperty("--telly-rows", config.rows);
+    tellyGrid.setSize(config.columns, config.rows);
+
     playback.setDefaultQuality(config.quality);
     showTab(tabs.find((tab) => tab.name === config.defaultTab));
   };

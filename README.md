@@ -25,6 +25,10 @@ default_tab = "Videos"
 # the next one down.
 quality = "auto"
 
+# How many videos fit on the screen, as columns x rows, from 1 to 9 each. Fewer
+# rows leave room for a larger text_scale.
+grid = "4x3"
+
 # One interest per line, none by default. The name is the label on the thumbnail.
 # The description is what the AI model looks for. Quote a name with spaces.
 [interests.videos]

@@ -1,6 +1,11 @@
 const tellyGrid = (() => {
-  const columns = 4;
-  const rows = 3;
+  let columns = 4;
+  let rows = 3;
+
+  const setSize = (newColumns, newRows) => {
+    columns = newColumns;
+    rows = newRows;
+  };
 
   const node = (className, ...children) => {
     const element = document.createElement("div");
@@ -90,5 +95,5 @@ const tellyGrid = (() => {
     };
   };
 
-  return { create };
+  return { create, setSize };
 })();

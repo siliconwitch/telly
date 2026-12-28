@@ -20,6 +20,8 @@ body {
   --telly-wallpaper: none;
   --telly-wallpaper-blur: 20;
   --telly-background-opacity: 0.6;
+  --telly-columns: 4;
+  --telly-rows: 3;
 
   position: fixed;
   inset: 0;
@@ -143,8 +145,8 @@ body {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: calc((100% - 2 * 3vh) / 3);
+  grid-template-columns: repeat(var(--telly-columns), minmax(0, 1fr));
+  grid-auto-rows: calc((100% - (var(--telly-rows) - 1) * 3vh) / var(--telly-rows));
   gap: 3vh 4vh;
   box-sizing: border-box;
   padding: 1vh 4vh;

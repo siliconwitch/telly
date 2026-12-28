@@ -14,7 +14,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 ### Tabs
 
 - Has three tabs: Videos, Music and History.
-- Shows each tab as a grid, four columns by three rows to a screen.
+- Shows each tab as a grid, four columns by three rows to a screen by default.
 - Scrolls every tab endlessly.
 - Switches to each tab, search and analytics with a single key.
 - Runs full screen or in a borderless window.
@@ -58,6 +58,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
   - Whether Videos or Music opens by default.
   - The video interests and the music interests, as separate lists. Each has a name, shown on the thumbnail, and a description that the AI uses to find videos.
   - The default playback quality.
+  - The number of columns and rows in the grid.
   - The theme: font, text size, colors and a blurred wallpaper.
 - Has a box for the Claude API key, opened by a hotkey, and remembers the key.
 
