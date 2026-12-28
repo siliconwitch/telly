@@ -7,6 +7,7 @@ A minimal, keyboard-driven YouTube app for the browser. An AI model picks what f
 1. Open `chrome://extensions` in Chromium.
 2. Turn on **Developer mode**.
 3. Select **Load unpacked** and choose the `extension` folder.
+4. Copy `config.example.toml` to `~/.config/telly/config.toml` and set your own interests.
 
 After changing the code, select the reload button on telly's card.
 

@@ -1,0 +1,21 @@
+# telly reads this file from ~/.config/telly/config.toml.
+
+# The tab that opens first: "Videos" or "Music".
+default_tab = "Videos"
+
+# The default playback quality: "auto", "4320p", "2160p", "1440p", "1080p",
+# "720p", "480p", "360p", "240p" or "144p". When a video doesn't have it,
+# telly plays the next one down.
+quality = "1080p"
+
+# What the AI model looks for. Write each interest as a short phrase.
+# Creators, genres and topics all work.
+[interests]
+videos = [
+  "Bicycle repair",
+  "Documentaries about bridges",
+]
+music = [
+  "Ambient piano",
+  "Live jazz sets",
+]

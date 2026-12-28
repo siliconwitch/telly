@@ -4,7 +4,7 @@
 
 ### YouTube access
 
-- Do everything in the extension, with no local service. An unpacked extension loaded with `--load-extension` can read a TOML file outside its own folder through a `file://` URL.
+- Do everything in the extension, with no local service.
 - Test fetching a transcript from a signed-in page. It is the only part of the extension route not tested yet.
 
 ### AI

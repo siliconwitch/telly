@@ -3,7 +3,14 @@
   "name": "telly",
   "version": "0.1.0",
   "description": "A minimal, keyboard-driven YouTube app.",
+  "host_permissions": ["file:///home/", "file:///home/*/.config/telly/config.toml"],
+  "background": { "service_worker": "config.js", "type": "module" },
   "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/", "https://www.youtube.com/?*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["https://www.youtube.com/", "https://www.youtube.com/?*"],
       "js": [

@@ -151,7 +151,21 @@
   };
 
   window.addEventListener("keydown", handleKey, true);
-  showTab(tabs[0]);
+
+  const start = ({ detail: { config, error } }) => {
+    if (error) {
+      const message = document.createElement("div");
+      message.className = "telly-grid";
+      message.textContent = error;
+      main.replaceChildren(message);
+      return;
+    }
+
+    playback.setDefaultQuality(config.quality);
+    showTab(tabs.find((tab) => tab.name === config.defaultTab));
+  };
+
+  document.addEventListener("telly-config", start, { once: true });
 
   tellyYouTube.isSignedIn().then((signedIn) => {
     if (!signedIn) toggleAccounts();

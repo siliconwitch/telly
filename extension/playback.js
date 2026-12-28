@@ -1,10 +1,24 @@
 const tellyPlayback = (() => {
+  const playerQualities = {
+    auto: "auto",
+    "4320p": "highres",
+    "2160p": "hd2160",
+    "1440p": "hd1440",
+    "1080p": "hd1080",
+    "720p": "hd720",
+    "480p": "large",
+    "360p": "medium",
+    "240p": "small",
+    "144p": "tiny",
+  };
+
   const create = () => {
     const element = document.createElement("div");
     element.className = "telly-player";
     element.hidden = true;
 
     let player = null;
+    let defaultQuality = "auto";
     let list = null;
     let index = 0;
     let measure = null;
@@ -14,6 +28,8 @@ const tellyPlayback = (() => {
 
     const playCurrent = () => {
       player.loadVideoById(list.videos[index].id);
+      // YouTube forgets the quality each time a video loads.
+      player.setPlaybackQualityRange(defaultQuality, defaultQuality);
       player.focus();
     };
 
@@ -39,6 +55,10 @@ const tellyPlayback = (() => {
       }
 
       if (!element.hidden) playCurrent();
+    };
+
+    const setDefaultQuality = (name) => {
+      defaultQuality = playerQualities[name];
     };
 
     const leave = () => {
@@ -191,7 +211,7 @@ const tellyPlayback = (() => {
       ];
     };
 
-    return { element, play, leave, readSections, isOpen: () => !element.hidden };
+    return { element, play, leave, setDefaultQuality, readSections, isOpen: () => !element.hidden };
   };
 
   return { create };
