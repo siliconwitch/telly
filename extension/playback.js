@@ -28,6 +28,7 @@ const tellyPlayback = (() => {
 
     const playCurrent = () => {
       player.loadVideoById(list.videos[index].id);
+      measure?.restartAudioLevels();
       // YouTube forgets the quality each time a video loads.
       player.setPlaybackQualityRange(defaultQuality, defaultQuality);
       player.focus();
@@ -78,10 +79,11 @@ const tellyPlayback = (() => {
       }, minutes * 60 * 1000);
     };
 
-    const choice = (label, options, isCurrent, set) => {
+    const choice = (label, options, isCurrent, set, key) => {
       const current = options.findIndex((option) => isCurrent(option.value));
 
       return {
+        key,
         label,
         value: options[current]?.name ?? "",
         change: (step) => {
@@ -100,7 +102,7 @@ const tellyPlayback = (() => {
       return choice(label, options, (value) => value === isOn, set);
     };
 
-    const readSettings = () => {
+    const readSettingRows = () => {
       const captionTracks = player.getPlayerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
       const captionId = player.isSubtitlesOn() ? player.getOption("captions", "track")?.vss_id : undefined;
       const subtitles = [
@@ -136,8 +138,8 @@ const tellyPlayback = (() => {
         choice("Quality", qualities, (quality) => quality === player.getPreferredQuality(), (quality) =>
           player.setPlaybackQualityRange(quality, quality),
         ),
-        choice("Speed", speeds, (rate) => rate === player.getPlaybackRate(), (rate) => player.setPlaybackRate(rate)),
-        choice("Subtitles", subtitles, (track) => track?.vssId === captionId, setSubtitles),
+        choice("Speed", speeds, (rate) => rate === player.getPlaybackRate(), (rate) => player.setPlaybackRate(rate), "<  >"),
+        choice("Subtitles", subtitles, (track) => track?.vssId === captionId, setSubtitles, "c"),
         choice(
           "Subtitle size",
           subtitleSizes,
@@ -173,20 +175,25 @@ const tellyPlayback = (() => {
       return settings;
     };
 
-    const readDetails = () => {
+    const readStatRows = () => {
       measure ??= tellyMeasure.create(player.querySelector("video"));
       const measured = measure.read();
       const statistics = player.getStatsForNerds();
       const [resolution, bestResolution] = statistics.resolution.split(" / ");
       const [videoCodec, audioCodec] = statistics.codecs.split(" / ");
-      const silent = measured.audioDecibels < -60;
+      const audioLevel = (label, decibels) => {
+        const silent = decibels < -60;
+
+        return {
+          label,
+          value: silent ? "Silent" : `${decibels.toFixed(0)} dB`,
+          level: silent ? 0 : 1 + decibels / 60,
+        };
+      };
 
       return [
-        {
-          label: "Audio level",
-          value: silent ? "Silent" : `${measured.audioDecibels.toFixed(0)} dB`,
-          level: silent ? 0 : 1 + measured.audioDecibels / 60,
-        },
+        audioLevel("Average audio level", measured.averageAudioDecibels),
+        audioLevel("Peak audio level", measured.peakAudioDecibels),
         { label: "Loudness", value: statistics.volume },
         { label: "Resolution", value: resolution },
         { label: "Best available", value: bestResolution },
@@ -202,16 +209,13 @@ const tellyPlayback = (() => {
       ];
     };
 
-    const readSections = () => {
-      if (!player?.getPlayerResponse()) return [{ heading: "Loading", rows: [] }];
+    const whenLoaded = (readRows) => () =>
+      player?.getPlayerResponse() ? [{ rows: readRows() }] : [{ heading: "Loading", rows: [] }];
 
-      return [
-        { heading: "Settings", rows: readSettings() },
-        { heading: "Technical details", rows: readDetails() },
-      ];
-    };
+    const readSettings = whenLoaded(readSettingRows);
+    const readStats = whenLoaded(readStatRows);
 
-    return { element, play, leave, setDefaultQuality, readSections, isOpen: () => !element.hidden };
+    return { element, play, leave, setDefaultQuality, readSettings, readStats, isOpen: () => !element.hidden };
   };
 
   return { create };

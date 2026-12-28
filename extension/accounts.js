@@ -1,34 +1,39 @@
 const tellyAccounts = (() => {
   const open = () => {
-    const signIn = {
-      heading: "Google account",
-      rows: [{ label: "Sign in", choose: () => location.assign(tellyYouTube.signInUrl) }],
-    };
-    let sections = [{ heading: "Loading", rows: [] }, signIn];
+    let sections = [{ heading: "Loading", rows: [] }];
 
     const load = async () => {
       const signedIn = await tellyYouTube.isSignedIn();
 
       if (!signedIn) {
-        sections = [signIn];
+        sections = [{ rows: [{ label: "Sign in", choose: () => location.assign(tellyYouTube.signInUrl) }] }];
         return;
       }
 
       try {
         const accounts = await tellyYouTube.accounts();
-        sections = accounts.map(({ email, channels }) => ({
-          heading: email,
-          rows: channels.map((channel) => ({
-            label: channel.name,
-            value: channel.active ? "Active" : channel.handle,
-            choose: () => location.assign(channel.switchUrl),
+        const { email: currentEmail } = accounts.find(({ channels }) => channels.some((channel) => channel.active));
+
+        sections = [
+          ...accounts.map(({ channels }) => ({
+            rows: channels.map((channel) => ({
+              icon: channel.icon,
+              label: channel.name,
+              note: channel.handle,
+              value: channel.active ? "✓ Current" : "",
+              current: channel.active,
+              choose: () => location.assign(channel.switchUrl),
+            })),
           })),
-        }));
+          {
+            rows: [
+              { label: `Sign out of ${currentEmail}`, choose: () => location.assign(tellyYouTube.signOutUrl) },
+            ],
+          },
+        ];
       } catch (error) {
         sections = [{ heading: error.message, rows: [] }];
       }
-
-      sections.push(signIn);
     };
 
     load();

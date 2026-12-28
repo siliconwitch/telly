@@ -8,18 +8,30 @@
   const popup = tellyPopup.create();
 
   const searchBox = document.createElement("input");
-  searchBox.placeholder = "/ Search";
+  searchBox.placeholder = " "; // lets the styles tell whether the box is empty
   searchBox.spellcheck = false;
+
+  const searchLabel = document.createElement("div");
+  searchLabel.textContent = "Search";
+  searchLabel.dataset.key = "/";
+
+  const searchField = document.createElement("div");
+  searchField.className = "telly-search";
+  searchField.append(searchLabel, searchBox);
+
+  const keybindsLabel = document.createElement("div");
+  keybindsLabel.className = "telly-tab";
+  keybindsLabel.textContent = "Keybinds";
+  keybindsLabel.dataset.key = "?";
 
   const tabs = ["Videos", "Music", "History"].map((name, position) => {
     const label = document.createElement("div");
     label.className = "telly-tab";
     label.textContent = name;
-    label.dataset.key = position + 1;
-    return { name, label, grid: null };
+    return { name, key: position + 1, label, grid: null };
   });
 
-  header.append(...tabs.map((tab) => tab.label), searchBox);
+  header.append(...tabs.map((tab) => tab.label), keybindsLabel, searchField);
   root.append(header, main, playback.element, popup.element);
   document.documentElement.append(root);
 
@@ -32,10 +44,13 @@
     grid.focus(grid.focusedIndex());
   };
 
+  const isSearching = () => openTab && grid !== openTab.grid;
+
   const showTab = (tab) => {
     openTab?.label.classList.remove("telly-open");
     openTab = tab;
     openTab.label.classList.add("telly-open");
+    for (const { key, label } of tabs) label.dataset.key = key;
 
     searchBox.value = "";
     searchBox.blur();
@@ -44,56 +59,61 @@
     showGrid(tab.grid);
   };
 
+  const switchTab = (tab) => {
+    if (!isSearching()) showTab(tab);
+  };
+
   const search = () => {
     const query = searchBox.value.trim();
     if (!query) return;
 
     const list = openTab.name === "History" ? tellyLists.searchHistory(query) : tellyLists.search(query);
     searchBox.blur();
+    for (const tab of tabs) tab.label.dataset.key = tab === openTab ? "esc" : "-";
     showGrid(tellyGrid.create(list));
   };
 
   const toggleAccounts = () => popup.toggle("Accounts", tellyAccounts.open());
-  const togglePlayback = () => popup.toggle("Playback", playback.readSections);
-  const toggleKeys = () =>
-    popup.toggle("Keys", () => [
-      {
-        heading: "Lists",
-        rows: [
-          { label: "Videos, Music, History", value: "1  2  3" },
-          { label: "Move", value: "← ↓ ↑ →  or  h j k l" },
-          { label: "Play", value: "Enter" },
-          { label: "Search", value: "/" },
-          { label: "Leave search", value: "Escape" },
-          { label: "Accounts", value: "Ctrl-A" },
-          { label: "Keys", value: "?" },
-        ],
-      },
-      {
-        heading: "While a video plays",
-        rows: [
-          { label: "Settings and details", value: "?" },
-          { label: "Pause", value: "Space  or  k" },
-          { label: "Seek 5 seconds", value: "←  →" },
-          { label: "Seek 10 seconds", value: "j  l" },
-          { label: "Jump to 0–90%", value: "0–9" },
-          { label: "Volume", value: "↑  ↓" },
-          { label: "Mute", value: "m" },
-          { label: "Subtitles", value: "c" },
-          { label: "Speed", value: "<  >" },
-          { label: "Back to the list", value: "Escape" },
-        ],
-      },
-    ]);
+  const toggleSettings = () => popup.toggle("Settings", playback.readSettings);
+  const toggleStats = () => popup.toggle("Stats", playback.readStats);
+
+  const toggleKeybinds = () => {
+    const rows = playback.isOpen()
+      ? [
+          { key: "Space  k", label: "Pause" },
+          { key: "←  →", label: "Seek 5 seconds" },
+          { key: "j  l", label: "Seek 10 seconds" },
+          { key: "0-9", label: "Jump to 0–90%" },
+          { key: "↑  ↓", label: "Volume" },
+          { key: "m", label: "Mute" },
+          { key: "c", label: "Subtitles" },
+          { key: "<  >", label: "Speed" },
+          { key: "s", label: "Settings" },
+          { key: "t", label: "Stats" },
+          { key: "Ctrl-A", label: "Accounts" },
+          { key: "esc", label: "Back to the list" },
+        ]
+      : [
+          ...(isSearching() ? [] : tabs.map(({ key, name }) => ({ key, label: name }))),
+          { key: "←  ↓  ↑  →", label: "Move" },
+          { key: "h  j  k  l", label: "Move" },
+          { key: "Enter", label: "Play" },
+          { key: "/", label: "Search" },
+          ...(isSearching() ? [{ key: "esc", label: "Leave search" }] : []),
+          { key: "Ctrl-A", label: "Accounts" },
+        ];
+
+    popup.toggle("Keybinds", () => [{ rows }]);
+  };
 
   const directions = { h: "ArrowLeft", j: "ArrowDown", k: "ArrowUp", l: "ArrowRight" };
 
   const listKeys = {
-    1: () => showTab(tabs[0]),
-    2: () => showTab(tabs[1]),
-    3: () => showTab(tabs[2]),
+    1: () => switchTab(tabs[0]),
+    2: () => switchTab(tabs[1]),
+    3: () => switchTab(tabs[2]),
     "/": () => searchBox.select(),
-    "?": toggleKeys,
+    "?": toggleKeybinds,
     ArrowLeft: () => grid.move(-1, 0),
     ArrowRight: () => grid.move(1, 0),
     ArrowUp: () => grid.move(0, -1),
@@ -110,12 +130,20 @@
   };
 
   const playbackKeys = {
-    "?": togglePlayback,
+    "?": toggleKeybinds,
+    s: toggleSettings,
+    t: toggleStats,
     Escape: () => grid.focus(playback.leave()),
   };
 
   const popupKeys = {
-    "?": popup.close,
+    "?": toggleKeybinds,
+    s: () => {
+      if (playback.isOpen()) toggleSettings();
+    },
+    t: () => {
+      if (playback.isOpen()) toggleStats();
+    },
     ArrowLeft: () => popup.change(-1),
     ArrowRight: () => popup.change(1),
     ArrowUp: () => popup.move(-1),
@@ -138,12 +166,11 @@
     }
 
     const typing = event.target === searchBox;
-    const watching = playback.isOpen() && !popup.isOpen();
-    const keys = popup.isOpen() ? popupKeys : watching ? playbackKeys : typing ? searchKeys : listKeys;
+    const keys = popup.isOpen() ? popupKeys : playback.isOpen() ? playbackKeys : typing ? searchKeys : listKeys;
     const action = keys[event.key] ?? (typing ? undefined : keys[directions[event.key]]);
 
     // YouTube's page stays loaded behind telly and has shortcuts of its own.
-    if (action || !watching) event.stopImmediatePropagation();
+    if (action || !playback.isOpen()) event.stopImmediatePropagation();
     if (!action) return;
 
     event.preventDefault();
@@ -167,7 +194,7 @@
       // Google answers with an error for a font it doesn't have, which leaves the one on this machine.
       const fontLink = document.createElement("link");
       fontLink.rel = "stylesheet";
-      fontLink.href = `https://fonts.googleapis.com/css?family=${encodeURIComponent(theme.font)}:400,500`;
+      fontLink.href = `https://fonts.googleapis.com/css?family=${encodeURIComponent(theme.font)}:300,400,500,700`;
       root.append(fontLink);
     }
 

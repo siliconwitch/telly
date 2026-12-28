@@ -6,6 +6,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 
 - The interface is clean, fast and minimal.
 - Everything works from the keyboard.
+- Wherever the interface names a function or feature that has a key, the key comes after the name, in bold, such as Videos **1**.
 - The recommendation algorithm belongs to the user.
 
 ## Features
@@ -62,9 +63,9 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 
 ### Popup
 
-- Shows every key in a popup, opened with `?`.
-- Switches accounts and signs in from the same popup, opened with `Ctrl-A`. It opens by itself when signed out.
-- Shows the player's settings and live technical details in the same popup while a video plays.
+- Shows the keys that work in the current view in a popup, opened with `?`.
+- Switches accounts, signs in and signs out from the same popup, opened with `Ctrl-A`. It opens by itself when signed out.
+- Shows the player's settings, opened with `s`, and its live stats, opened with `t`, in the same popup while a video plays.
 
 ## Behaviour
 

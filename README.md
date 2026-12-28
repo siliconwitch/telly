@@ -61,4 +61,4 @@ background_opacity = 0.6 # how much the background color covers the image, 0 to 
 
 Open <https://www.youtube.com/>. Other YouTube addresses show YouTube's own page.
 
-Press `?` to see every key. While a video plays, `?` opens its settings and technical details. Press `Ctrl-A` to sign in or switch accounts.
+Press `?` to see the keys that work where you are. While a video plays, press `s` for its settings and `t` for live stats. Press `Ctrl-A` to sign in, sign out or switch accounts.

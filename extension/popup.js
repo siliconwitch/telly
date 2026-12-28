@@ -7,11 +7,12 @@ const tellyPopup = (() => {
   };
 
   const create = () => {
-    const titleElement = node("telly-popup-title");
     const sectionsElement = node("telly-sections");
-    const element = node("telly-popup", titleElement, sectionsElement);
+    const hintsElement = node("telly-hints");
+    const element = node("telly-popup", sectionsElement, hintsElement);
     element.hidden = true;
 
+    let openName = "";
     let readSections = null;
     let layout = "";
     let rowElements = [];
@@ -23,22 +24,57 @@ const tellyPopup = (() => {
 
     const render = () => {
       const sections = readSections();
-      const newLayout = JSON.stringify(sections.map(({ heading, rows }) => [heading, rows.map((row) => row.label)]));
+      const rows = sections.flatMap((section) => section.rows);
+      const selectable = rows.filter((row) => row.change || row.choose);
+      const newLayout = JSON.stringify(sections, ["heading", "rows", "key", "icon", "label", "note", "current"]);
 
       if (newLayout !== layout) {
         layout = newLayout;
         rowElements = [];
+
+        const current = selectable.findIndex((row) => row.current);
+        if (current !== -1) selected = current;
+
         sectionsElement.replaceChildren(
           ...sections.map(({ heading, rows }) => {
-            const elements = rows.map((row) => node("telly-row", node("telly-label", row.label), node("telly-value")));
+            const elements = rows.map((row) => {
+              const label = node("telly-label", row.label);
+              const rowElement = node("telly-row", label, node("telly-value"));
+              rowElement.classList.toggle("telly-current", Boolean(row.current));
+              if (row.key) rowElement.dataset.key = row.key;
+              if (row.note) label.append(node("telly-note", row.note));
+
+              if (row.icon) {
+                const icon = document.createElement("img");
+                icon.src = row.icon;
+                icon.alt = "";
+                label.prepend(icon);
+              }
+
+              return rowElement;
+            });
             rowElements.push(...elements);
-            return node("telly-section", node("telly-heading", heading), ...elements);
+            return node("telly-section", ...(heading ? [node("telly-heading", heading)] : []), ...elements);
           }),
+        );
+
+        const hints = [
+          { key: "↑  ↓", name: "Move", works: selectable.length > 1 },
+          { key: "←  →", name: "Change", works: selectable.some((row) => row.change) },
+          { key: "Enter", name: "Choose", works: selectable.some((row) => row.choose) },
+          { key: "esc", name: "Close", works: true },
+        ];
+        hintsElement.replaceChildren(
+          ...hints
+            .filter((hint) => hint.works)
+            .map(({ key, name }) => {
+              const hint = node("telly-hint", name);
+              hint.dataset.key = key;
+              return hint;
+            }),
         );
       }
 
-      const rows = sections.flatMap((section) => section.rows);
-      const selectable = rows.filter((row) => row.change || row.choose);
       selected = Math.max(0, Math.min(selected, selectable.length - 1));
 
       rows.forEach((row, index) => {
@@ -60,12 +96,13 @@ const tellyPopup = (() => {
       element.hidden = true;
     };
 
-    const toggle = (title, newReadSections) => {
-      const wasOpen = !element.hidden && titleElement.textContent === title;
+    const toggle = (name, newReadSections) => {
+      const wasOpen = !element.hidden && openName === name;
       close();
       if (wasOpen) return;
 
-      titleElement.textContent = title;
+      openName = name;
+      layout = "";
       readSections = newReadSections;
       selected = 0;
       element.hidden = false;

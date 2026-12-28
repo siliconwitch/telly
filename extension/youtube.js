@@ -129,6 +129,8 @@ const tellyYouTube = (() => {
     continue: `${location.origin}/signin?action_handle_signin=true&next=%2F`,
   })}`;
 
+  const signOutUrl = "/logout";
+
   const accounts = async () => {
     const response = await fetch("/getAccountSwitcherEndpoint");
     if (!response.ok) throw new Error(`YouTube returned ${response.status} for the account list`);
@@ -143,6 +145,7 @@ const tellyYouTube = (() => {
         switchUrl.searchParams.set("next", "/");
 
         return {
+          icon: item.accountPhoto.thumbnails.at(-1).url,
           name: plainText(item.accountName),
           handle: plainText(item.channelHandle),
           active: item.isSelected,
@@ -160,5 +163,5 @@ const tellyYouTube = (() => {
     return document.querySelector("#movie_player");
   };
 
-  return { feed, feedFilter, subscriptions, history, search, searchHistory, isSignedIn, signInUrl, accounts, findPlayer };
+  return { feed, feedFilter, subscriptions, history, search, searchHistory, isSignedIn, signInUrl, signOutUrl, accounts, findPlayer };
 })();
