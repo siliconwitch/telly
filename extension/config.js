@@ -1,3 +1,5 @@
+import { hasApiKey } from "./ai.js";
+import { choose, chooseNext, planSearches, recordPlay } from "./curator.js";
 import { parse } from "./smol-toml/dist/index.js";
 
 const readConfig = async () => {
@@ -8,7 +10,7 @@ const readConfig = async () => {
 
   const file = await Promise.any(requests).catch(() => null);
   const settings = file ? parse(await file.text()) : {};
-  const { default_tab: defaultTab = "Videos", quality = "auto", grid = "4x3", ai = {}, theme = {} } = settings;
+  const { default_tab: defaultTab = "Videos", quality = "auto", grid = "4x3", interests = {}, ai = {}, theme = {} } = settings;
   const { endpoint = "https://api.anthropic.com/v1/chat/completions", model = "claude-haiku-5-5" } = ai;
 
   if (!["Videos", "Music"].includes(defaultTab)) throw new Error('default_tab must be "Videos" or "Music"');
@@ -26,20 +28,48 @@ const readConfig = async () => {
     theme.wallpaper = new Uint8Array(await image.arrayBuffer()).toBase64();
   }
 
-  return { defaultTab, quality, columns: Number(gridSize[1]), rows: Number(gridSize[2]), endpoint, model, theme };
+  return {
+    defaultTab,
+    quality,
+    columns: Number(gridSize[1]),
+    rows: Number(gridSize[2]),
+    interests: { videos: {}, music: {}, ...interests },
+    endpoint,
+    model,
+    theme,
+  };
 };
+
+let config = null;
 
 const readApiKeyEnding = async () => {
   const { apiKey = "" } = await chrome.storage.local.get("apiKey");
   return apiKey.slice(-4);
 };
 
+const curate = (work) => async (value) => {
+  try {
+    config ??= readConfig(); // Chromium stops an idle service worker, which forgets the config
+    return { answer: await work(value, await config) };
+  } catch (error) {
+    return { error: error.message };
+  }
+};
+
 const answers = {
-  config: () =>
-    readConfig().then(
+  config: () => {
+    config = readConfig();
+
+    return config.then(
       (config) => ({ config }),
       (error) => ({ error: error.message }),
-    ),
+    );
+  },
+  hasApiKey: curate(hasApiKey),
+  planSearches: curate(planSearches),
+  choose: curate(choose),
+  chooseNext: curate(chooseNext),
+  recordPlay: curate(recordPlay),
   apiKeyEnding: readApiKeyEnding,
   saveApiKey: async (apiKey) => {
     await chrome.storage.local.set({ apiKey });

@@ -1,6 +1,6 @@
 # telly
 
-A minimal, keyboard-driven YouTube app for the browser. An AI model picks what fills its Videos and Music tabs from your YouTube recommendations, your subscriptions and a list of your interests.
+A minimal, keyboard-driven YouTube app for the browser. An AI model picks what fills its Videos and Music tabs from your YouTube recommendations, your subscriptions and a list of your interests. Without an AI API key, telly shows YouTube's own picks.
 
 ## Install
 
@@ -38,7 +38,8 @@ grid = "4x3"
 # "Live jazz" = "Live jazz sets and full concerts"
 
 # The AI model that picks the videos. Works with any service that accepts OpenAI's
-# chat completions format, with the key set in telly's accounts popup.
+# chat completions format, with the key set in telly's accounts popup. Refresh the
+# page after setting it. For a local model without a key, set any text.
 [ai]
 endpoint = "https://api.anthropic.com/v1/chat/completions"
 model = "claude-haiku-5-5" # or "claude-sonnet-5-6" for better picks

@@ -27,6 +27,16 @@
   keybindsLabel.textContent = "Keybinds";
   keybindsLabel.dataset.key = "?";
 
+  const errorLabel = document.createElement("div");
+  errorLabel.className = "telly-tab telly-error";
+  errorLabel.textContent = "Error log";
+  errorLabel.dataset.key = "e";
+  errorLabel.hidden = true;
+
+  tellyErrors.onChange(() => {
+    errorLabel.hidden = !tellyErrors.read().length;
+  });
+
   const tabs = ["Videos", "Music", "History"].map((name, position) => {
     const label = document.createElement("div");
     label.className = "telly-tab";
@@ -34,7 +44,7 @@
     return { name, key: position + 1, label, grid: null };
   });
 
-  header.append(...tabs.map((tab) => tab.label), keybindsLabel, searchField);
+  header.append(...tabs.map((tab) => tab.label), keybindsLabel, errorLabel, searchField);
   root.append(header, main, playback.element, popup.element);
   document.documentElement.append(root);
 
@@ -45,6 +55,7 @@
     grid = newGrid;
     main.replaceChildren(grid.element);
     grid.focus(grid.focusedIndex());
+    grid.fill();
   };
 
   const isSearching = () => openTab && grid !== openTab.grid;
@@ -85,6 +96,34 @@
   const toggleSettings = () => popup.toggle("Settings", playback.readSettings);
   const toggleStats = () => popup.toggle("Stats", playback.readStats);
 
+  const readErrorSections = () => {
+    const errors = tellyErrors.read();
+    if (!errors.length) return [{ heading: "No errors", rows: [] }];
+
+    const rows = errors.map(({ source, message, time }) => {
+      const copy = () => navigator.clipboard.writeText(message);
+      const clear = () => {
+        tellyErrors.clear(source);
+        if (errorLabel.hidden) popup.close();
+      };
+      const actions = [
+        { key: "y", name: "Copy", run: copy },
+        { key: "c", name: "Clear", run: clear },
+      ];
+
+      // Sweden writes dates as 2026-01-31 18:05.
+      const localTime = time.toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+
+      return { label: message, time: localTime, wrap: true, actions };
+    });
+
+    return [{ rows }];
+  };
+
+  const toggleErrorLog = () => {
+    if (!errorLabel.hidden) popup.toggle("Error log", readErrorSections);
+  };
+
   const toggleKeybinds = () => {
     const rows = playback.isOpen()
       ? [
@@ -108,6 +147,7 @@
           { key: "Enter", label: "Play" },
           { key: "/", label: "Search" },
           ...(isSearching() ? [{ key: "esc", label: "Leave search" }] : []),
+          ...(errorLabel.hidden ? [] : [{ key: "e", label: "Error log" }]),
           { key: "Ctrl-A", label: "Accounts" },
         ];
 
@@ -122,6 +162,7 @@
     3: () => switchTab(tabs[2]),
     "/": () => searchBox.select(),
     "?": toggleKeybinds,
+    e: toggleErrorLog,
     ArrowLeft: () => grid.move(-1, 0),
     ArrowRight: () => grid.move(1, 0),
     ArrowUp: () => grid.move(0, -1),
@@ -157,6 +198,9 @@
 
   const popupKeys = {
     "?": toggleKeybinds,
+    e: () => {
+      if (!playback.isOpen()) toggleErrorLog();
+    },
     s: () => {
       if (playback.isOpen()) toggleSettings();
     },
@@ -186,7 +230,8 @@
 
     const typing = [searchBox, apiKeyBox].includes(event.target);
     const listOrSearchKeys = typing ? searchKeys : listKeys;
-    const viewKeys = popup.isOpen() ? popupKeys : playback.isOpen() ? playbackKeys : listOrSearchKeys;
+    const pageKeys = playback.isOpen() ? playbackKeys : listOrSearchKeys;
+    const viewKeys = popup.isOpen() ? { ...popupKeys, ...popup.readActionKeys() } : pageKeys;
     const keys = event.target === apiKeyBox ? apiKeyKeys : viewKeys;
     const action = keys[event.key] ?? (typing ? undefined : keys[directions[event.key]]);
 
@@ -202,10 +247,7 @@
 
   const start = ({ detail: { config, error } }) => {
     if (error) {
-      const message = document.createElement("div");
-      message.className = "telly-grid";
-      message.textContent = error;
-      main.replaceChildren(message);
+      tellyErrors.add("Config file", error);
       return;
     }
 

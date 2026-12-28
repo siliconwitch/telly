@@ -19,6 +19,13 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - Switches to each tab, search and analytics with a single key.
 - Runs full screen or in a borderless window.
 
+### Without an AI API key
+
+- Works as a re-skin of YouTube, with its content unchanged.
+- Fills Videos with the feed and subscriptions, or only the feed when signed out.
+- Fills Music with YouTube Music's home page.
+- Needs any text as the key for a local model that has none.
+
 ### Search
 
 - Has a search box that responds fast and works fully from the keyboard.
@@ -37,7 +44,8 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - Blends three sources into one list:
   - Music that matches the user's music interests, leaning on creators the user may not follow.
   - New music and the latest releases from subscriptions.
-  - Music the user has listened to before, usually from the feed.
+  - Music the user has listened to before, usually from YouTube Music's home page.
+- Shows only songs and videos from YouTube Music, not albums or playlists.
 - Balances long mixes and live sets with single songs in every source.
 - Generates what plays next and keeps the same vibe. A long mix or live set continues into a similar long one. Singles chain together within a sub-genre.
 
@@ -63,8 +71,16 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
   - The theme: font, text size, colors and a blurred wallpaper.
 - Remembers one AI API key, for whichever service the config file names.
 
+### Error log
+
+- Shows "Error log **e**" in red beside Keybinds while there are errors, such as an AI service that can't be reached, a refused API key or no network connection.
+- Lists each error in a popup, with the date and time in bold before its text.
+- Copies the text of the selected error with `y`, and clears that error with `c`.
+- Clears an error when what failed is tried again.
+
 ### Popup
 
+- Scrolls when it doesn't fit the window.
 - Shows the keys that work in the current view in a popup, opened with `?`.
 - Switches accounts, signs in and signs out from the same popup, opened with `Ctrl-A`. It opens by itself when signed out.
 - Sets the AI API key from the accounts popup. Once set, its entry shows the last four characters.
@@ -91,6 +107,6 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 
 - Never treats a long mix or live set as boring once 30 minutes of it have played.
 - Counts every video in the YouTube history that telly never played as watched.
-- Compares the time played with the video's transcript to find what holds the user's interest and what makes them click away.
+- Compares the time played with the video's transcript to find what holds the user's interest and what makes them click away. Uses the title, channel and description when the video has no transcript.
 - Stores a verdict for each played video, and uses the verdicts to choose later videos.
 - Keeps its play records and verdicts on the machine where the video played.

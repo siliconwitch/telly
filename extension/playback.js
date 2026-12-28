@@ -21,13 +21,90 @@ const tellyPlayback = (() => {
     let defaultQuality = "auto";
     let list = null;
     let index = 0;
+    let current = null;
+    let upcoming = null;
+    let hasApiKey = false;
+    let transcriptRequested = false;
+    let transcript = "";
+    let playedSeconds = new Set();
+    let lastTime = 0;
     let measure = null;
     let annotations = true;
     let sleepMinutes = 0;
     let sleepTimer = null;
 
-    const playCurrent = () => {
-      player.loadVideoById(list.videos[index].id);
+    document.addEventListener("telly-api-key-ending", ({ detail }) => {
+      hasApiKey = Boolean(detail);
+    });
+
+    document.addEventListener("telly-play-recorded", ({ detail }) => {
+      if (detail.error) tellyErrors.add("Verdict", detail.error);
+    });
+
+    const trackPlay = () => {
+      const isAd = player.classList.contains("ad-showing");
+      const hasEnded = player.getPlayerState() === 0;
+      if (element.hidden || isAd || hasEnded || player.getVideoData().video_id !== current.id) return;
+
+      const time = player.getCurrentTime();
+      const gap = time - lastTime;
+
+      // A longer gap is a seek. A background tab only reports about once a second.
+      if (gap > 0 && gap < 3) {
+        for (let second = Math.floor(lastTime); second < time; second += 1) playedSeconds.add(second);
+      }
+
+      lastTime = time;
+      if (!playedSeconds.size) return;
+
+      upcoming ??= list.next(current);
+
+      if (hasApiKey && !transcriptRequested) {
+        transcriptRequested = true;
+        const { id } = current;
+
+        tellyYouTube.transcript(player, id).then((text) => {
+          if (current.id === id) transcript = text;
+        });
+      }
+    };
+
+    const recordPlay = () => {
+      if (!playedSeconds.size) return;
+
+      const { microformat, videoDetails } = player.getPlayerResponse();
+      const { id, title, channel } = current;
+
+      const play = {
+        id,
+        title,
+        channel,
+        isMusic: microformat?.playerMicroformatRenderer?.category === "Music",
+        duration: player.getDuration(),
+        playedSeconds: playedSeconds.size,
+        stoppedAt: Math.round(lastTime),
+        description: videoDetails.shortDescription,
+        transcript,
+      };
+
+      playedSeconds = new Set();
+      tellyErrors.clear("Verdict");
+      document.dispatchEvent(new CustomEvent("telly-record-play", { detail: play }));
+    };
+
+    window.addEventListener("pagehide", recordPlay);
+
+    const playVideo = (video) => {
+      current = video;
+      if (list.videos.includes(video)) index = list.videos.indexOf(video);
+
+      upcoming = null;
+      transcriptRequested = false;
+      transcript = "";
+      playedSeconds = new Set();
+      lastTime = 0;
+
+      player.loadVideoById(video.id);
       measure?.restartAudioLevels();
       // YouTube forgets the quality each time a video loads.
       player.setPlaybackQualityRange(defaultQuality, defaultQuality);
@@ -35,11 +112,13 @@ const tellyPlayback = (() => {
     };
 
     const playNext = async () => {
-      if (index + 1 === list.videos.length) await list.more(1);
-      if (element.hidden || index + 1 === list.videos.length) return;
+      const finished = current;
+      recordPlay();
 
-      index += 1;
-      playCurrent();
+      const next = (await upcoming) ?? (await list.next(finished));
+      if (element.hidden || current !== finished || !next) return;
+
+      playVideo(next);
     };
 
     const play = async (newList, newIndex) => {
@@ -53,9 +132,10 @@ const tellyPlayback = (() => {
         player.addEventListener("onStateChange", (state) => {
           if (state === 0 && !element.hidden) playNext();
         });
+        player.querySelector("video").addEventListener("timeupdate", trackPlay);
       }
 
-      if (!element.hidden) playCurrent();
+      if (!element.hidden) playVideo(list.videos[index]);
     };
 
     const setDefaultQuality = (name) => {
@@ -63,6 +143,7 @@ const tellyPlayback = (() => {
     };
 
     const leave = () => {
+      recordPlay();
       element.hidden = true;
       player?.stopVideo();
       return index;

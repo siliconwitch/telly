@@ -88,6 +88,10 @@ body {
   color: var(--telly-accent);
 }
 
+#telly .telly-error {
+  color: #ff6b6b;
+}
+
 #telly .telly-search {
   display: flex;
   align-items: center;
@@ -288,6 +292,10 @@ body {
   object-fit: contain;
 }
 
+#telly .telly-reading-captions .ytp-caption-window-container {
+  display: none;
+}
+
 /* Popup */
 
 #telly .telly-popup {
@@ -351,6 +359,20 @@ body {
   white-space: nowrap;
 }
 
+#telly .telly-wrap .telly-label {
+  display: block;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#telly .telly-time {
+  display: inline;
+  margin-right: 0.5em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 #telly .telly-label img {
   width: 1.6em;
   height: 1.6em;
@@ -399,7 +421,8 @@ body {
 
 #telly .telly-hints {
   display: flex;
-  gap: 1.4em;
+  flex-wrap: wrap;
+  gap: 0 1.4em;
   margin-top: 1.2em;
   padding: 0 0.6em;
   color: var(--telly-muted);

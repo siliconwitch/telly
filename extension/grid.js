@@ -21,7 +21,7 @@ const tellyGrid = (() => {
 
     const thumbnail = node("telly-thumbnail", image);
     if (video.duration) thumbnail.append(node("telly-duration", video.duration));
-    if (video.source) thumbnail.append(node(`telly-source telly-${video.source.toLowerCase()}`, video.source));
+    if (video.source) thumbnail.append(node(`telly-source telly-${video.source.toLowerCase()}`, video.interest ?? video.source));
 
     if (video.playedPercent) {
       const played = node("telly-played");
@@ -63,24 +63,21 @@ const tellyGrid = (() => {
     const fill = async () => {
       if (filling) return;
       filling = true;
+      if (!cards.length) element.replaceChildren();
 
-      try {
-        while (element.scrollHeight - element.scrollTop < 4 * element.clientHeight) {
-          const added = await list.more(columns * rows);
+      while (element.scrollHeight - element.scrollTop < 4 * element.clientHeight) {
+        const added = await list.more(columns * rows);
 
-          if (!added.length) {
-            if (!cards.length) element.replaceChildren(node("telly-message", "No videos"));
-            break;
-          }
-
-          if (cards.length) showNewVideos();
-          else focus(0);
+        if (!added.length) {
+          if (!cards.length) element.replaceChildren(node("telly-message", "No videos"));
+          break;
         }
-      } catch (error) {
-        element.append(node("telly-message", error.message));
-      } finally {
-        filling = false;
+
+        if (cards.length) showNewVideos();
+        else focus(0);
       }
+
+      filling = false;
     };
 
     element.addEventListener("scroll", fill);
@@ -89,6 +86,7 @@ const tellyGrid = (() => {
     return {
       element,
       list,
+      fill,
       focus,
       focusedIndex: () => focused,
       move: (right, down) => focus(focused + right + down * columns),

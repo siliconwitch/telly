@@ -2,15 +2,6 @@
 
 ## To build
 
-### YouTube access
-
-- Do everything in the extension, with no local service.
-- Test fetching a transcript from a signed-in page. It is the only part of the extension route not tested yet.
-
-### AI
-
-- Use Claude Haiku 5.5 (`claude-haiku-5-5`) to choose videos and write verdicts. It suits high-volume classification at low cost.
-
 ### Launching
 
 - Replace YouTube Music on Mod+Y on `mist`, in a borderless window.

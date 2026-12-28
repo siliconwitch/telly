@@ -14,6 +14,7 @@ const tellyPopup = (() => {
 
     let openName = "";
     let readSections = null;
+    let hints = "";
     let layout = "";
     let rowElements = [];
     let selected = 0;
@@ -21,13 +22,14 @@ const tellyPopup = (() => {
     let focusedBefore = null;
 
     const readRows = () => readSections().flatMap((section) => section.rows);
-    const readSelectable = () => readRows().filter((row) => row.change || row.choose);
+    const isSelectable = (row) => row.change || row.choose || row.actions;
+    const readSelectable = () => readRows().filter(isSelectable);
 
     const render = () => {
       const sections = readSections();
       const rows = sections.flatMap((section) => section.rows);
-      const selectable = rows.filter((row) => row.change || row.choose);
-      const newLayout = JSON.stringify(sections, ["heading", "rows", "key", "icon", "label", "note", "current"]);
+      const selectable = rows.filter(isSelectable);
+      const newLayout = JSON.stringify(sections, ["heading", "rows", "key", "icon", "label", "note", "current", "wrap", "time"]);
 
       if (newLayout !== layout) {
         layout = newLayout;
@@ -42,7 +44,9 @@ const tellyPopup = (() => {
               const label = node("telly-label", row.label);
               const rowElement = node("telly-row", label, node("telly-value"));
               rowElement.classList.toggle("telly-current", Boolean(row.current));
+              rowElement.classList.toggle("telly-wrap", Boolean(row.wrap));
               if (row.key) rowElement.dataset.key = row.key;
+              if (row.time) label.prepend(node("telly-time", row.time));
               if (row.note) label.append(node("telly-note", row.note));
               if (row.input) label.append(row.input);
 
@@ -59,26 +63,32 @@ const tellyPopup = (() => {
             return node("telly-section", ...(heading ? [node("telly-heading", heading)] : []), ...elements);
           }),
         );
-
-        const hints = [
-          { key: "↑  ↓", name: "Move", works: selectable.length > 1 },
-          { key: "←  →", name: "Change", works: selectable.some((row) => row.change) },
-          { key: "Enter", name: "Choose", works: selectable.some((row) => row.choose) },
-          { key: "Enter", name: "Save", works: rows.some((row) => row.input) },
-          { key: "esc", name: "Close", works: true },
-        ];
-        hintsElement.replaceChildren(
-          ...hints
-            .filter((hint) => hint.works)
-            .map(({ key, name }) => {
-              const hint = node("telly-hint", name);
-              hint.dataset.key = key;
-              return hint;
-            }),
-        );
       }
 
       selected = Math.max(0, Math.min(selected, selectable.length - 1));
+
+      const overflows = sectionsElement.scrollHeight > sectionsElement.clientHeight;
+      const workingHints = [
+        { key: "↑  ↓", name: "Move", works: selectable.length > 1 },
+        { key: "↑  ↓", name: "Scroll", works: selectable.length < 2 && overflows },
+        { key: "←  →", name: "Change", works: selectable.some((row) => row.change) },
+        { key: "Enter", name: "Choose", works: selectable.some((row) => row.choose) },
+        { key: "Enter", name: "Save", works: rows.some((row) => row.input) },
+        ...(selectable[selected]?.actions ?? []).map(({ key, name }) => ({ key, name, works: true })),
+        { key: "esc", name: "Close", works: true },
+      ].filter((hint) => hint.works);
+      const newHints = JSON.stringify(workingHints);
+
+      if (newHints !== hints) {
+        hints = newHints;
+        hintsElement.replaceChildren(
+          ...workingHints.map(({ key, name }) => {
+            const hint = node("telly-hint", name);
+            hint.dataset.key = key;
+            return hint;
+          }),
+        );
+      }
 
       rows.forEach((row, index) => {
         const rowElement = rowElements[index];
@@ -111,6 +121,7 @@ const tellyPopup = (() => {
       readSections = newReadSections;
       selected = 0;
       element.hidden = false;
+      sectionsElement.scrollTop = 0;
       render();
       timer = setInterval(render, 100);
 
@@ -126,7 +137,22 @@ const tellyPopup = (() => {
       toggle,
       close,
       isOpen: () => !element.hidden,
+      readActionKeys: () => {
+        const actions = readSelectable()[selected]?.actions ?? [];
+        return Object.fromEntries(actions.map(({ key, run }) => [key, run]));
+      },
       move: (down) => {
+        const view = sectionsElement.getBoundingClientRect();
+        const selectedRow = sectionsElement.querySelector(".telly-selected");
+        const { top } = (selectedRow ?? sectionsElement.firstChild).getBoundingClientRect();
+        const { bottom } = (selectedRow ?? sectionsElement.lastChild).getBoundingClientRect();
+        const offScreen = down > 0 ? bottom - view.bottom : view.top - top;
+
+        if (offScreen > 1) {
+          sectionsElement.scrollBy(0, down * Math.min(offScreen, view.height / 2));
+          return;
+        }
+
         selected += down;
         render();
       },

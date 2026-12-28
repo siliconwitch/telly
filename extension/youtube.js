@@ -8,7 +8,9 @@ const tellyYouTube = (() => {
     return ytcfg.get("LOGGED_IN");
   };
 
-  const request = async (endpoint, body) => {
+  const musicClient = { clientName: "WEB_REMIX", clientVersion: "1.20261201.01.00" };
+
+  const request = async (endpoint, body, client) => {
     await pageReady;
 
     const seconds = Math.floor(Date.now() / 1000);
@@ -30,10 +32,15 @@ const tellyYouTube = (() => {
     const channel = ytcfg.get("DELEGATED_SESSION_ID");
     if (channel) headers["X-Goog-PageId"] = channel;
 
+    const pageContext = ytcfg.get("INNERTUBE_CONTEXT");
+    const context = { ...pageContext, client: { ...pageContext.client, ...client } };
+
     const response = await fetch(`/youtubei/v1/${endpoint}?prettyPrint=false`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ context: ytcfg.get("INNERTUBE_CONTEXT"), ...body }),
+      body: JSON.stringify({ context, ...body }),
+    }).catch(() => {
+      throw new Error("YouTube can't be reached. Check the network connection.");
     });
 
     if (!response.ok) throw new Error(`YouTube returned ${response.status} for ${endpoint}`);
@@ -53,6 +60,26 @@ const tellyYouTube = (() => {
   const findFirst = (node, key) => find(node, key).next().value?.[1];
 
   const plainText = (text) => text?.simpleText ?? text?.runs?.map((run) => run.text).join("") ?? "";
+
+  const parseMusic = (id, title, runs, thumbnails) => {
+    const separators = [-1, ...runs.keys().filter((index) => runs[index].text === " • "), runs.length];
+    const parts = separators.slice(1).map((end, index) => runs.slice(separators[index] + 1, end));
+
+    // The artist comes first or follows the kind, such as "Song", which has no link.
+    const artistIndex = Math.max(0, parts.findIndex((part) => part.some((run) => run.navigationEndpoint)));
+    const facts = parts.slice(artistIndex + 1).map((part) => plainText({ runs: part }));
+    const isDuration = (fact) => /^\d+(:\d\d)+$/.test(fact);
+
+    return {
+      id,
+      thumbnail: thumbnails.at(-1).url.replace(/=w\d+-h\d+/, "=w544-h544"),
+      title,
+      channel: plainText({ runs: parts[artistIndex] }),
+      details: facts.filter((fact) => !isDuration(fact)),
+      duration: facts.find(isDuration),
+      playedPercent: 0,
+    };
+  };
 
   const parsers = {
     lockupViewModel: (item) => {
@@ -90,35 +117,42 @@ const tellyYouTube = (() => {
       duration: plainText(item.lengthText),
       playedPercent: findFirst(item.thumbnailOverlays, "thumbnailOverlayResumePlaybackRenderer")?.percentDurationWatched ?? 0,
     }),
+    // Albums and playlists have no video of their own.
+    musicTwoRowItemRenderer: (item) => {
+      const id = item.navigationEndpoint?.watchEndpoint?.videoId;
+      if (!id) return null;
+
+      return parseMusic(id, plainText(item.title), item.subtitle?.runs ?? [], findFirst(item.thumbnailRenderer, "thumbnails"));
+    },
+    musicResponsiveListItemRenderer: (item) => {
+      const id = item.playlistItemData?.videoId;
+      if (!id) return null;
+
+      const [title, facts] = item.flexColumns.map((column) => column.musicResponsiveListItemFlexColumnRenderer.text);
+      return parseMusic(id, plainText(title), facts.runs ?? [], findFirst(item.thumbnail, "thumbnails"));
+    },
   };
 
-  const videos = async function* (endpoint, body) {
+  const videos = async function* (endpoint, body, client) {
     while (body) {
-      const response = await request(endpoint, body);
+      const response = await request(endpoint, body, client);
 
       for (const [kind, item] of find(response, ...Object.keys(parsers))) {
         const video = parsers[kind](item);
         if (video) yield video;
       }
 
-      const token = findFirst(findFirst(response, "continuationItemRenderer"), "continuationCommand")?.token;
+      const token =
+        findFirst(findFirst(response, "continuationItemRenderer"), "continuationCommand")?.token ??
+        findFirst(response, "nextContinuationData")?.continuation;
       body = token && { continuation: token };
     }
   };
 
   const feed = () => videos("browse", { browseId: "FEwhat_to_watch" });
 
-  const feedFilter = async function* (name) {
-    const response = await request("browse", { browseId: "FEwhat_to_watch" });
-    const filter = [...find(response, "chipCloudChipRenderer")]
-      .map(([, chip]) => chip)
-      .find((chip) => plainText(chip.text) === name);
-
-    if (!filter) throw new Error(`YouTube's feed has no ${name} filter right now`);
-
-    yield* videos("browse", { continuation: findFirst(filter, "continuationCommand").token });
-  };
-
+  const musicHome = () => videos("browse", { browseId: "FEmusic_home" }, musicClient);
+  const related = (id) => videos("next", { videoId: id });
   const subscriptions = () => videos("browse", { browseId: "FEsubscriptions" });
   const history = () => videos("browse", { browseId: "FEhistory" });
   const search = (query) => videos("search", { query });
@@ -163,5 +197,73 @@ const tellyYouTube = (() => {
     return document.querySelector("#movie_player");
   };
 
-  return { feed, feedFilter, subscriptions, history, search, searchHistory, isSignedIn, signInUrl, signOutUrl, accounts, findPlayer };
+  const captionRequests = new Map();
+
+  new PerformanceObserver((list) => {
+    for (const { name } of list.getEntries()) {
+      if (name.includes("/api/timedtext")) captionRequests.set(new URL(name).searchParams.get("v"), name);
+    }
+  }).observe({ type: "resource" });
+
+  const transcript = async (player, id) => {
+    if (!findFirst(player.getPlayerResponse(), "captionTracks")?.length) return "";
+
+    // YouTube only answers a caption request with a token from its own player, so this makes the player send one.
+    const hadSubtitles = player.isSubtitlesOn();
+
+    if (!hadSubtitles) {
+      player.classList.add("telly-reading-captions");
+      player.toggleSubtitlesOn();
+    }
+
+    for (let tries = 0; tries < 50 && !captionRequests.has(id); tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    if (!hadSubtitles) {
+      if (player.isSubtitlesOn()) player.toggleSubtitles();
+      player.classList.remove("telly-reading-captions");
+    }
+
+    if (!captionRequests.has(id)) return "";
+
+    const url = new URL(captionRequests.get(id));
+    url.searchParams.set("fmt", "json3");
+
+    // YouTube refuses a caption request with an empty answer, not an error.
+    const captions = await fetch(url).then(
+      (response) => response.text(),
+      () => "",
+    );
+    if (!captions.startsWith("{")) return "";
+
+    const { events } = JSON.parse(captions);
+    const minutes = Map.groupBy(
+      events.filter((event) => event.segs),
+      (event) => Math.floor(event.tStartMs / 60000),
+    );
+
+    return [...minutes]
+      .map(([minute, spoken]) => {
+        const words = spoken.flatMap((event) => event.segs.map((segment) => segment.utf8)).join(" ");
+        return `${minute}:00 ${words.replace(/\s+/g, " ").trim()}`;
+      })
+      .join("\n");
+  };
+
+  return {
+    feed,
+    musicHome,
+    subscriptions,
+    history,
+    search,
+    searchHistory,
+    related,
+    isSignedIn,
+    signInUrl,
+    signOutUrl,
+    accounts,
+    findPlayer,
+    transcript,
+  };
 })();
