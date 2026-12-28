@@ -6,15 +6,22 @@ const readConfig = async () => {
   const rows = (await listing.text()).matchAll(/addRow\("[^"]*","([^"]*)"/g);
   const requests = [...rows].map(([, name]) => fetch(`file:///home/${name}/.config/telly/config.toml`));
 
-  const file = await Promise.any(requests).catch(() => {
-    throw new Error("telly found no config file at ~/.config/telly/config.toml");
-  });
-
-  const { default_tab: defaultTab, quality } = parse(await file.text());
+  const file = await Promise.any(requests).catch(() => null);
+  const settings = file ? parse(await file.text()) : {};
+  const { default_tab: defaultTab = "Videos", quality = "auto", theme = {} } = settings;
 
   if (!["Videos", "Music"].includes(defaultTab)) throw new Error('default_tab must be "Videos" or "Music"');
 
-  return { defaultTab, quality };
+  if (theme.wallpaper) {
+    const image = await fetch(new URL(theme.wallpaper, file.url)).catch(() => {
+      throw new Error(`telly found no wallpaper at ~/.config/telly/${theme.wallpaper}`);
+    });
+
+    // The page can't load a file, and a message carries only JSON.
+    theme.wallpaper = new Uint8Array(await image.arrayBuffer()).toBase64();
+  }
+
+  return { defaultTab, quality, theme };
 };
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {

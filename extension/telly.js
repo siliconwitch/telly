@@ -161,6 +161,26 @@
       return;
     }
 
+    const { theme } = config;
+
+    if (theme.font) {
+      // Google answers with an error for a font it doesn't have, which leaves the one on this machine.
+      const fontLink = document.createElement("link");
+      fontLink.rel = "stylesheet";
+      fontLink.href = `https://fonts.googleapis.com/css?family=${encodeURIComponent(theme.font)}:400,500`;
+      root.append(fontLink);
+    }
+
+    if (theme.wallpaper) {
+      // Chromium drops a CSS variable over 2 MB, so the image can't be a data URL.
+      const image = new Blob([Uint8Array.fromBase64(theme.wallpaper)]);
+      theme.wallpaper = `url(${URL.createObjectURL(image)})`;
+    }
+
+    for (const [name, value] of Object.entries(theme)) {
+      root.style.setProperty(`--telly-${name.replaceAll("_", "-")}`, value);
+    }
+
     playback.setDefaultQuality(config.quality);
     showTab(tabs.find((tab) => tab.name === config.defaultTab));
   };

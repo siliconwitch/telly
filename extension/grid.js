@@ -16,6 +16,7 @@ const tellyGrid = (() => {
 
     const thumbnail = node("telly-thumbnail", image);
     if (video.duration) thumbnail.append(node("telly-duration", video.duration));
+    if (video.source) thumbnail.append(node(`telly-source telly-${video.source.toLowerCase()}`, video.source));
 
     if (video.playedPercent) {
       const played = node("telly-played");
@@ -28,7 +29,6 @@ const tellyGrid = (() => {
       node("telly-channel", video.channel),
       node("telly-facts", video.details.map((detail) => ` · ${detail}`).join("")),
     );
-    if (video.source) details.append(node(`telly-source telly-${video.source.toLowerCase()}`, video.source));
 
     return node("telly-card", thumbnail, node("telly-title", video.title), details);
   };

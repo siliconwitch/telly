@@ -55,8 +55,9 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 
 - Reads a TOML config file that sets:
   - Whether Videos or Music opens by default.
-  - The video interests and the music interests, as separate lists.
+  - The video interests and the music interests, as separate lists. Each has a name, shown on the thumbnail, and a description that the AI uses to find videos.
   - The default playback quality.
+  - The theme: font, text size, colors and a blurred wallpaper.
 - Has a box for the Claude API key, opened by a hotkey, and remembers the key.
 
 ### Popup

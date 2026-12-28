@@ -8,14 +8,40 @@ body {
 }
 
 #telly {
+  --telly-font: Roboto;
+  --telly-text-scale: 1;
+  --telly-background: #0c0c0c;
+  --telly-foreground: #f2f2f2;
+  --telly-muted: #9a9a9a;
+  --telly-accent: #f2f2f2;
+  --telly-recommended: #7db7ff;
+  --telly-subscription: #7fd693;
+  --telly-interests: #f2b866;
+  --telly-wallpaper: none;
+  --telly-wallpaper-blur: 20;
+  --telly-background-opacity: 0.6;
+
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #0c0c0c;
-  color: #f2f2f2;
-  font: 2.4vh/1.3 Roboto, sans-serif; /* readable on a projector at any resolution */
+  background: var(--telly-background);
+  color: var(--telly-foreground);
+  font: calc(2.4vh * var(--telly-text-scale))/1.3 var(--telly-font), sans-serif; /* readable on a projector at any resolution */
   cursor: default;
+}
+
+#telly::before {
+  --tint: color-mix(in srgb, var(--telly-background) calc(var(--telly-background-opacity) * 100%), transparent);
+
+  position: absolute;
+  inset: calc(var(--telly-wallpaper-blur) * -3px); /* blur fades the image's edges, so they stay off screen */
+  z-index: -1;
+  background:
+    linear-gradient(var(--tint) 0 0),
+    var(--telly-wallpaper) center / cover;
+  filter: blur(calc(var(--telly-wallpaper-blur) * 1px));
+  content: "";
 }
 
 #telly [hidden] {
@@ -33,18 +59,18 @@ body {
 }
 
 #telly .telly-tab {
-  color: #9a9a9a;
+  color: var(--telly-muted);
 }
 
 #telly .telly-tab::before {
   content: attr(data-key);
   margin-right: 0.4em;
-  color: #787878;
+  color: color-mix(in srgb, var(--telly-muted) 76%, var(--telly-background));
   font-size: 0.8em;
 }
 
 #telly .telly-open {
-  color: #f2f2f2;
+  color: var(--telly-accent);
   font-weight: 500;
 }
 
@@ -53,19 +79,19 @@ body {
   margin-left: auto;
   padding: 0.2em 0;
   border: 0;
-  border-bottom: 1px solid #444;
+  border-bottom: 1px solid color-mix(in srgb, var(--telly-foreground) 24%, transparent);
   outline: 0;
   background: none;
-  color: #f2f2f2;
+  color: var(--telly-foreground);
   font: inherit;
 }
 
 #telly input:focus {
-  border-color: #f2f2f2;
+  border-color: var(--telly-accent);
 }
 
 #telly input::placeholder {
-  color: #8a8a8a;
+  color: color-mix(in srgb, var(--telly-muted) 89%, var(--telly-background));
 }
 
 /* Grid */
@@ -91,11 +117,11 @@ body {
 
 #telly .telly-grid:empty::before {
   content: "Loading";
-  color: #9a9a9a;
+  color: var(--telly-muted);
 }
 
 #telly .telly-message {
-  color: #9a9a9a;
+  color: var(--telly-muted);
 }
 
 /* Card */
@@ -113,7 +139,7 @@ body {
   margin-bottom: 1vh;
   overflow: hidden;
   border-radius: 0.6vh;
-  background: #1a1a1a;
+  background: color-mix(in srgb, var(--telly-foreground) 6%, var(--telly-background));
 }
 
 #telly .telly-thumbnail img {
@@ -124,18 +150,26 @@ body {
 }
 
 #telly .telly-focused .telly-thumbnail {
-  outline: 0.4vh solid #f2f2f2;
+  outline: 0.4vh solid var(--telly-accent);
   outline-offset: 0.2vh;
 }
 
-#telly .telly-duration {
+#telly .telly-duration,
+#telly .telly-source {
   position: absolute;
-  right: 0.4em;
   bottom: 0.4em;
   padding: 0 0.35em;
   border-radius: 0.2em;
-  background: rgb(0 0 0 / 80%);
+  background: color-mix(in srgb, var(--telly-background) 80%, transparent);
   font-size: 0.85em;
+}
+
+#telly .telly-duration {
+  right: 0.4em;
+}
+
+#telly .telly-source {
+  left: 0.4em;
 }
 
 #telly .telly-played {
@@ -143,7 +177,7 @@ body {
   bottom: 0;
   left: 0;
   height: 0.4vh;
-  background: #f2f2f2;
+  background: var(--telly-accent);
 }
 
 #telly .telly-title {
@@ -153,18 +187,19 @@ body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: #d4d4d4;
+  color: color-mix(in srgb, var(--telly-foreground) 87%, var(--telly-background));
   font-weight: 500;
 }
 
 #telly .telly-focused .telly-title {
-  color: #fff;
+  color: var(--telly-foreground);
 }
 
 #telly .telly-details {
   display: flex;
+  overflow: hidden;
   margin-top: 0.3vh;
-  color: #9a9a9a;
+  color: var(--telly-muted);
   font-size: 0.75em;
 }
 
@@ -179,22 +214,16 @@ body {
   white-space: pre;
 }
 
-#telly .telly-source {
-  flex: none;
-  margin-left: auto;
-  padding-left: 1em;
-}
-
 #telly .telly-recommended {
-  color: #7db7ff;
+  color: var(--telly-recommended);
 }
 
 #telly .telly-subscription {
-  color: #7fd693;
+  color: var(--telly-subscription);
 }
 
 #telly .telly-interests {
-  color: #f2b866;
+  color: var(--telly-interests);
 }
 
 /* Player */
@@ -230,9 +259,9 @@ body {
   height: 80vh;
   margin: auto;
   padding: 3vh 4vh;
-  border: 1px solid #333;
+  border: 1px solid color-mix(in srgb, var(--telly-foreground) 17%, var(--telly-background));
   border-radius: 1.2vh;
-  background: rgb(12 12 12 / 94%);
+  background: color-mix(in srgb, var(--telly-background) 94%, transparent);
 }
 
 #telly .telly-popup-title {
@@ -257,7 +286,7 @@ body {
 
 #telly .telly-heading {
   margin-bottom: 0.6em;
-  color: #9a9a9a;
+  color: var(--telly-muted);
   font-size: 0.85em;
 }
 
@@ -275,18 +304,18 @@ body {
 
 #telly .telly-value {
   overflow: hidden;
-  color: #b8b8b8;
+  color: color-mix(in srgb, var(--telly-foreground) 75%, var(--telly-background));
   text-overflow: ellipsis;
   white-space: pre;
 }
 
 #telly .telly-selected {
-  background: #f2f2f2;
-  color: #0c0c0c;
+  background: var(--telly-accent);
+  color: var(--telly-background);
 }
 
 #telly .telly-selected .telly-value {
-  color: #0c0c0c;
+  color: var(--telly-background);
 }
 
 #telly .telly-adjustable .telly-value::before {
@@ -299,6 +328,6 @@ body {
 
 #telly .telly-level {
   flex: 1;
-  background: linear-gradient(#4a4a4a, #4a4a4a) no-repeat left / calc(var(--level) * 100%) 100%;
+  background: linear-gradient(color-mix(in srgb, var(--telly-foreground) 27%, var(--telly-background)) 0 0) no-repeat left / calc(var(--level) * 100%) 100%;
   text-align: right;
 }
