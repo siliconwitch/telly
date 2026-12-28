@@ -1,5 +1,5 @@
 import { hasApiKey } from "./ai.js";
-import { choose, chooseNext, planSearches, recordPlay } from "./curator.js";
+import { choose, chooseNext, planSearches, readPlays, recordPlay } from "./curator.js";
 import { parse } from "./smol-toml/dist/index.js";
 
 const readConfig = async () => {
@@ -70,6 +70,7 @@ const answers = {
   choose: curate(choose),
   chooseNext: curate(chooseNext),
   recordPlay: curate(recordPlay),
+  plays: readPlays,
   apiKeyEnding: readApiKeyEnding,
   saveApiKey: async (apiKey) => {
     await chrome.storage.local.set({ apiKey });

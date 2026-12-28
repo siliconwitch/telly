@@ -324,7 +324,7 @@ const tellyPlayback = (() => {
       });
 
     const whenLoaded = (createReaders) => () =>
-      player?.getPlayerResponse() ? [{ rows: readRows(createReaders()) }] : [{ heading: "Loading", rows: [] }];
+      player?.getPlayerResponse() ? [{ rows: readRows(createReaders()) }] : [{ heading: "Loading: waiting for the player", rows: [] }];
 
     const readSettings = whenLoaded(() => settingReaders);
     const readStats = whenLoaded(createStatReaders);
@@ -335,6 +335,8 @@ const tellyPlayback = (() => {
       playNext,
       playPrevious,
       leave,
+      pause: () => player?.pauseVideo(),
+      readList: () => list,
       setDefaultQuality,
       readSettings,
       readStats,

@@ -10,6 +10,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 - Every action responds at once. While telly waits, it says what it is waiting for.
 - A change at YouTube breaks only the part of telly that depends on it. The rest keeps working, and the error log says what stopped.
 - The recommendation algorithm belongs to the user.
+- telly has only the features that the user asks for, not everything that YouTube pushes. It leaves out Shorts everywhere.
 
 ## Features
 
@@ -56,7 +57,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
   - Music that matches the user's music interests, leaning on creators the user may not follow.
   - New music and the latest releases from subscriptions.
   - Music the user has listened to before, usually from YouTube Music's home page.
-- Shows only songs and videos from YouTube Music, not albums or playlists.
+- Shows only songs and music videos, from YouTube and YouTube Music, not albums or playlists.
 - Balances long mixes and live sets with single songs in every source.
 - Generates what plays next and keeps the same vibe. A long mix or live set continues into a similar long one. Singles chain together within a sub-genre.
 
@@ -103,6 +104,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 
 - Keeps enough videos ready below the screen that scrolling never waits for the AI to find more.
 - Refreshes the list and returns to the top after three hours of inactivity.
+- Pauses playback after three hours without a key press, except when playing the Music list.
 - Never refreshes the list between videos. Leaving a video returns the user to the same list, even when that video is fully watched.
 - Never adds a watched video to the Videos list. One already in the list stays there.
 

@@ -10,7 +10,7 @@ const tellyAccounts = (() => {
   };
 
   const open = (enterApiKey) => {
-    let sections = [{ heading: "Loading", rows: [] }];
+    let sections = [{ heading: "Loading: calling YouTube", rows: [] }];
 
     const load = async () => {
       const signedIn = await tellyYouTube.isSignedIn();

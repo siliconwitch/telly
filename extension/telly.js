@@ -63,9 +63,11 @@
   let openTab = null;
   let channel = null;
   let grid = null;
+  let analytics = null;
 
   const showGrid = (newGrid) => {
     grid = newGrid;
+    analytics = null;
     main.replaceChildren(grid.element);
     grid.focus(grid.focusedIndex());
     grid.fill();
@@ -95,6 +97,14 @@
 
   const switchTab = (tab) => {
     if (!isSearching()) showMainTab(tab);
+  };
+
+  const openAnalytics = () => {
+    if (isSearching()) return;
+
+    openTab?.label.classList.remove("telly-open");
+    analytics = tellyAnalytics.open();
+    main.replaceChildren(analytics.element);
   };
 
   const showSubscription = ({ isSubscribed, subscriptionLabel }) => {
@@ -203,8 +213,9 @@
   };
 
   const toggleKeybinds = () => {
+    const tabRows = tabs.map(({ key, name }) => ({ key, label: name }));
     const mainRows = [
-      ...(isSearching() ? [] : tabs.map(({ key, name }) => ({ key, label: name }))),
+      ...(isSearching() ? [] : [...tabRows, { key: "a", label: "Analytics" }]),
       { key: "c", label: "Channel" },
       ...(isSearching() ? [{ key: "esc", label: "Leave search" }] : []),
     ];
@@ -213,6 +224,18 @@
       { key: "p", label: "Playlists" },
       { key: channel.subscriptionLabel.dataset.key, label: channel.subscriptionLabel.textContent },
       { key: "esc", label: `Back to ${mainTab.name}` },
+    ];
+    const gridRows = [
+      ...(channelRows ?? mainRows),
+      { key: "←  ↓  ↑  →", label: "Move" },
+      { key: "h  j  k  l", label: "Move" },
+      { key: "Enter", label: "Play" },
+    ];
+    const analyticsRows = analytics && [
+      ...tabRows,
+      { key: "esc", label: `Back to ${mainTab.name}` },
+      { key: "↓  ↑", label: "Scroll" },
+      { key: "j  k", label: "Scroll" },
     ];
 
     const rows = playback.isOpen()
@@ -233,10 +256,7 @@
           { key: "esc", label: "Back to the list" },
         ]
       : [
-          ...(channelRows ?? mainRows),
-          { key: "←  ↓  ↑  →", label: "Move" },
-          { key: "h  j  k  l", label: "Move" },
-          { key: "Enter", label: "Play" },
+          ...(analyticsRows ?? gridRows),
           { key: "/", label: "Search" },
           ...(errorLabel.hidden ? [] : [{ key: "e", label: "Error log" }]),
           { key: "Ctrl-A", label: "Accounts" },
@@ -270,6 +290,7 @@
     1: () => switchTab(tabs[0]),
     2: () => switchTab(tabs[1]),
     3: () => switchTab(tabs[2]),
+    a: openAnalytics,
     c: () => {
       if (grid.list.videos.length) openChannel(grid.list.videos[grid.focusedIndex()]);
     },
@@ -281,6 +302,18 @@
     p: () => showTab(channel.playlists),
     s: () => setSubscribed(true),
     u: () => setSubscribed(false),
+  };
+
+  const analyticsKeys = {
+    "/": () => searchBox.select(),
+    "?": toggleKeybinds,
+    e: toggleErrorLog,
+    1: () => switchTab(tabs[0]),
+    2: () => switchTab(tabs[1]),
+    3: () => switchTab(tabs[2]),
+    ArrowUp: () => analytics.scroll(-1),
+    ArrowDown: () => analytics.scroll(1),
+    Escape: () => showMainTab(mainTab),
   };
 
   const searchKeys = {
@@ -346,7 +379,8 @@
 
     const typing = [searchBox, apiKeyBox].includes(event.target);
     const viewedListKeys = channel ? channelKeys : listKeys;
-    const listOrSearchKeys = typing ? searchKeys : viewedListKeys;
+    const mainKeys = analytics ? analyticsKeys : viewedListKeys;
+    const listOrSearchKeys = typing ? searchKeys : mainKeys;
     const pageKeys = playback.isOpen() ? playbackKeys : listOrSearchKeys;
     const viewKeys = popup.isOpen() ? { ...popupKeys, ...popup.readActionKeys() } : pageKeys;
     const keys = event.target === apiKeyBox ? apiKeyKeys : viewKeys;
@@ -360,7 +394,28 @@
     action();
   };
 
+  let lastActivity = Date.now();
+
+  for (const name of ["keydown", "wheel"]) {
+    window.addEventListener(name, () => (lastActivity = Date.now()), { capture: true, passive: true });
+  }
+
   window.addEventListener("keydown", handleKey, true);
+
+  const handleInactivity = () => {
+    if (Date.now() - lastActivity < 3 * 60 * 60 * 1000) return;
+
+    lastActivity = Infinity; // acts once, then waits for the user to come back
+
+    if (playback.isOpen()) {
+      const musicTab = tabs.find(({ name }) => name === "Music");
+      if (playback.readList() !== musicTab.grid?.list) playback.pause();
+      return;
+    }
+
+    for (const tab of tabs) tab.grid = null;
+    showMainTab(mainTab);
+  };
 
   const start = ({ detail: { config, error } }) => {
     if (error) {
@@ -394,6 +449,7 @@
 
     playback.setDefaultQuality(config.quality);
     showMainTab(tabs.find((tab) => tab.name === config.defaultTab));
+    setInterval(handleInactivity, 60 * 1000);
   };
 
   document.addEventListener("telly-config", start, { once: true });

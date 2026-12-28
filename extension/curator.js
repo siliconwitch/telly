@@ -7,7 +7,7 @@ const answerSchema = (properties) => ({
   additionalProperties: false,
 });
 
-const readPlays = async () => {
+export const readPlays = async () => {
   const stored = Object.entries(await chrome.storage.local.get(null));
   const plays = stored.filter(([key]) => key.startsWith("play:")).map(([, play]) => play);
 

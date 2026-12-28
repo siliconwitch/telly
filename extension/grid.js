@@ -58,6 +58,7 @@ const tellyGrid = (() => {
       focused = Math.max(0, Math.min(index, cards.length - 1));
       cards[focused].classList.add("telly-focused");
       cards[focused].scrollIntoView({ block: "nearest" });
+      if (focused === cards.length - 1) element.scrollTop = element.scrollHeight; // the progress shows below the last video
     };
 
     const fill = async () => {
@@ -66,7 +67,9 @@ const tellyGrid = (() => {
       if (!cards.length) element.replaceChildren();
 
       while (element.scrollHeight - element.scrollTop < 4 * element.clientHeight) {
+        element.dataset.progress = "calling YouTube";
         const added = await list.more(columns * rows);
+        delete element.dataset.progress;
 
         if (!added.length) {
           if (!cards.length) element.replaceChildren(node("telly-message", "No videos"));
@@ -80,9 +83,8 @@ const tellyGrid = (() => {
       filling = false;
     };
 
-    element.dataset.progress = "calling YouTube";
     list.onProgress((steps) => {
-      element.dataset.progress = steps.join(", ") || "calling YouTube";
+      if ("progress" in element.dataset) element.dataset.progress = steps.join(", ") || "calling YouTube";
     });
 
     element.addEventListener("scroll", fill);

@@ -12,6 +12,10 @@ document.addEventListener("telly-record-play", ({ detail }) => {
   request({ name: "recordPlay", value: detail }, "telly-play-recorded");
 });
 
+document.addEventListener("telly-read-plays", () => {
+  request({ name: "plays" }, "telly-plays");
+});
+
 document.addEventListener("telly-ask-curator", async ({ detail: { id, name, value } }) => {
   const answer = await chrome.runtime.sendMessage({ name, value });
   document.dispatchEvent(new CustomEvent("telly-curator-answer", { detail: { id, ...answer } }));
