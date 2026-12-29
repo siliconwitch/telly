@@ -62,11 +62,18 @@ const tellyPlayback = (() => {
 
       if (hasApiKey && !transcriptRequested) {
         transcriptRequested = true;
-        const { id } = current;
+        const { id, title } = current;
+        tellyErrors.clear("Transcript");
 
-        tellyYouTube.transcript(player, id).then((text) => {
-          if (current?.id === id) transcript = text;
-        });
+        tellyYouTube.transcript(player, id).then(
+          (text) => {
+            if (current?.id === id) transcript = text;
+          },
+          (error) => {
+            if (current?.id !== id || element.hidden) return; // the player drops the captions of a video that the user left
+            tellyErrors.add("Transcript", `telly can't read the transcript of "${title}": ${error.message}`);
+          },
+        );
       }
     };
 

@@ -28,6 +28,8 @@ const tellyLists = (() => {
     while (taken.length < count) {
       const result = await videos.next();
       if (result.done) break;
+      if (result.value.failure) throw result.value.failure;
+
       taken.push(result.value);
     }
 
@@ -69,8 +71,11 @@ const tellyLists = (() => {
       const failed = sources.filter(({ failure }) => failure);
 
       if (!videos.length) {
-        if (failed.length) throw failed[0].failure;
-        return;
+        if (!failed.length) return;
+
+        for (const source of failed) source.roundsToSkip = 0;
+        yield { failure: failed[0].failure }; // a throw would end the generator, and a new one repeats every AI request
+        continue;
       }
 
       for (const source of failed) {
@@ -180,6 +185,12 @@ const tellyLists = (() => {
         while (added.length < count) {
           const result = await source.next();
           if (result.done) break;
+
+          if (result.value.failure) {
+            tellyErrors.add(name, result.value.failure.message);
+            break;
+          }
+
           if (ids.has(result.value.id)) continue;
 
           ids.add(result.value.id);

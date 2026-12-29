@@ -37,7 +37,7 @@ telly is a single-page YouTube app that runs in the browser. It is for one perso
 ### Channel
 
 - Opens the channel of the focused or playing video with `c`, in the same grid as a tab.
-- Shows all uploads, newest first, with `v`, and playlists with `p`. A playlist plays from its start.
+- Shows all uploads except Shorts, newest first, with `v`, and playlists with `p`. A playlist plays from its start.
 - Subscribes with `s` and unsubscribes with `u`.
 - Searches inside the channel.
 - Returns to the main tab with `esc`.

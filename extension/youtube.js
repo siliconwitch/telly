@@ -144,7 +144,10 @@ const tellyYouTube = (() => {
     while (nextBody) {
       const response = await request(endpoint, nextBody, client);
 
-      for (const [kind, item] of find(response, ...Object.keys(readers))) {
+      // A video's page also holds its comments, which have next pages of their own.
+      const list = findFirst(response, "secondaryResults") ?? response;
+
+      for (const [kind, item] of find(list, ...Object.keys(readers))) {
         hasKnownItems = true;
 
         let read = null;
@@ -160,13 +163,13 @@ const tellyYouTube = (() => {
       }
 
       // Only an answer that lists something links to a video or shows a video's thumbnail.
-      if (!hasKnownItems && /"watchEndpoint"|i\.ytimg\.com\/vi/.test(JSON.stringify(response))) {
+      if (!hasKnownItems && /"watchEndpoint"|i\.ytimg\.com\/vi/.test(JSON.stringify(list))) {
         throw new Error("YouTube changed its format, so telly can't read this list");
       }
 
       const nextPage =
-        findFirst(response, "continuationItemRenderer") ?? findFirst(response, "continuationItemViewModel");
-      const token = findFirst(nextPage, "token") ?? findFirst(response, "nextContinuationData")?.continuation;
+        findFirst(list, "continuationItemRenderer") ?? findFirst(list, "continuationItemViewModel");
+      const token = findFirst(nextPage, "token") ?? findFirst(list, "nextContinuationData")?.continuation;
       nextBody = token && { continuation: token };
     }
   };
@@ -206,8 +209,21 @@ const tellyYouTube = (() => {
 
   const playlist = (id) => videos("browse", { browseId: `VL${id}` });
 
-  // YouTube keeps every channel's uploads, newest first, in a playlist with the channel's ID after UU instead of UC.
-  const uploads = (channelId) => playlist(channelId.replace(/^UC/, "UU"));
+  // YouTube keeps a channel's uploads, newest first, in playlists with the channel's ID after another prefix than UC.
+  // UU has every upload, UULF the videos and UULV the live streams. Nothing in UU marks a Short.
+  const uploads = async function* (channelId) {
+    const sources = ["UU", "UULF", "UULV"].map((prefix) => playlist(channelId.replace(/^UC/, prefix)));
+    const idsWithoutShorts = new Set();
+
+    while (true) {
+      const [upload, video, liveStream] = await Promise.all(sources.map((videos) => videos.next()));
+      if (upload.done) return;
+
+      // All three have the same order, so an upload never comes later in UULF or UULV than in UU.
+      idsWithoutShorts.add(video.value?.id).add(liveStream.value?.id);
+      if (idsWithoutShorts.has(upload.value.id)) yield upload.value;
+    }
+  };
 
   // The params select the channel page's Playlists tab and its search.
   const playlists = (channel) => {
@@ -299,17 +315,16 @@ const tellyYouTube = (() => {
       player.classList.remove("telly-reading-captions");
     }
 
-    if (!captionRequests.has(id)) return "";
+    if (!captionRequests.has(id)) throw new Error("YouTube's player didn't request the captions");
 
     const url = new URL(captionRequests.get(id));
     url.searchParams.set("fmt", "json3");
 
     // YouTube refuses a caption request with an empty answer, not an error.
-    const captions = await fetch(url).then(
-      (response) => response.text(),
-      () => "",
-    );
-    if (!captions.startsWith("{")) return "";
+    const response = await fetch(url);
+    const captions = await response.text();
+
+    if (!captions.startsWith("{")) throw new Error("YouTube refused the caption request");
 
     const { events } = JSON.parse(captions);
     const minutes = Map.groupBy(
