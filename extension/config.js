@@ -3,10 +3,13 @@ import { choose, chooseNext, planSearches, readPlays, recordPlay } from "./curat
 import { parse } from "./smol-toml/dist/index.js";
 
 const readConfig = async () => {
-  // An extension can't look up the home directory, so this tries every one in Chromium's listing of /home.
-  const listing = await fetch("file:///home/");
-  const rows = (await listing.text()).matchAll(/addRow\("[^"]*","([^"]*)"/g);
-  const requests = [...rows].map(([, name]) => fetch(`file:///home/${name}/.config/telly/config.toml`));
+  // An extension can't look up the home directory, so this tries every one that Chromium lists on Linux, macOS and Windows.
+  const requests = ["file:///home/", "file:///Users/", "file:///C:/Users/"].map(async (parent) => {
+    const listing = await fetch(parent);
+    const rows = (await listing.text()).matchAll(/addRow\("[^"]*","([^"]*)"/g);
+
+    return Promise.any([...rows].map(([, name]) => fetch(`${parent}${name}/.config/telly/config.toml`)));
+  });
 
   const file = await Promise.any(requests).catch(() => null);
   const settings = file ? parse(await file.text()) : {};
